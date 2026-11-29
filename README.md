@@ -2008,6 +2008,15 @@ Usar: conectar a ele na Campanha do painel, ou no contato "Reabrir fluxo" e esco
 `chamar_humano` (texto livre = "vou chamar o Felipe", pausa o robô 24h). "Parar" sozinho também descadastra.
 Pendente: envio do aviso a outro número/grupo e planilha Google Sheets (sem destino/credencial definidos); texto da proposta na versão segura.
 
+## Fluxos do WhatsApp da Nexus (29/11/2026)
+
+Criados por `nexus-anuncios/fluxo-raiox.js`; os fluxos antigos ficam no banco, inativos. "Nexus - Raio-X do anúncio" é o
+padrão do número (explica o Raio-X, 4 perguntas, tag "Anúncio Raio-X", termina em "Em atendimento"). Palavras-chave:
+`quero o raio-x`/`quero o raio x` (também com `!` e `.`), `quero as 50 mensagens`, `quero o guia`/`guia`. O agendamento é
+manual, pela equipe (sem Google Agenda). Texto livre onde se esperava um botão pausa o robô 24 h e deixa nota. O Guia manda
+os links no texto, porque o nó de fluxo não envia botão de link. A frase `Quero o Raio-X` é a mensagem preenchida do
+anúncio: não mudar sem mudar o anúncio.
+
 ## Raio-X do site da Nexus (26/11/2026)
 
 A página `nexussite-br.vercel.app/raio-x/` envia as respostas para `POST /raiox` (`sendBeacon`, texto com JSON, só com essa
