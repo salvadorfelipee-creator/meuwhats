@@ -1,0 +1,44 @@
+{
+  "version": "7.2",
+  "screens": [
+    {
+      "id": "DADOS",
+      "title": "Agendar",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          { "type": "TextHeading", "text": "São só 3 coisas 😊" },
+          {
+            "type": "Form",
+            "name": "form",
+            "children": [
+              { "type": "TextInput", "name": "nome", "label": "Seu nome", "input-type": "text", "required": true },
+              { "type": "TextInput", "name": "clinica", "label": "Nome da clínica", "input-type": "text", "required": true },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "periodo",
+                "label": "Qual período prefere?",
+                "required": true,
+                "data-source": [
+                  { "id": "Manhã", "title": "Manhã" },
+                  { "id": "Tarde", "title": "Tarde" },
+                  { "id": "Noite", "title": "Noite" }
+                ]
+              },
+              {
+                "type": "Footer",
+                "label": "Enviar",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": { "nome": "${form.nome}", "clinica": "${form.clinica}", "periodo": "${form.periodo}" }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

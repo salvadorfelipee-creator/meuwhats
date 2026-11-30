@@ -5652,9 +5652,10 @@ async function registrarAvisoLeadQualificado(de, businessNumberId) {
 async function chamarHumanoPorTextoLivre(de, businessNumberId, passoAtual, corpo) {
   if (!String(passoAtual || "").startsWith("fluxo_dinamico_")) return false;
   const no = await db.fluxoNoObter(Number(passoAtual.slice("fluxo_dinamico_".length)));
-  if (!no || no.acao_tipo !== "chamar_humano") return false;
+  // Quem escreve em vez de preencher o formulário também vai para atendimento (no nó 'formulario', acao_valor é o id do Flow).
+  if (!no || (no.acao_tipo !== "chamar_humano" && no.tipo !== "formulario")) return false;
   // O texto da resposta pode ser definido por nó (acao_valor); sem ele, usa o padrão.
-  await enviarRespostaAutomatica(businessNumberId, de, no.acao_valor || "Obrigado! Já te respondo por aqui. 🙏");
+  await enviarRespostaAutomatica(businessNumberId, de, (no.tipo !== "formulario" && no.acao_valor) || "Obrigado! Já te respondo por aqui. 🙏");
   await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
   await db.atualizarPipelineConversa(de, businessNumberId, "em_atendimento");
   await db.notaAdicionar(businessNumberId, de, `🔔 Escreveu em texto livre e aguarda o Felipe: "${String(corpo).slice(0, 300)}"`);
@@ -5674,12 +5675,13 @@ async function processarSubmissaoFormularioNexus(flowToken, de, businessNumberId
   const limpa = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const nome = limpa(dados.nome), cargo = limpa(dados.cargo), clinica = limpa(dados.clinica);
   if (nome) await db.renomearConversa(de, businessNumberId, nome);
-  for (const [campo, valor] of [["Cargo", cargo], ["Clínica", clinica]]) {
+  const periodo = limpa(dados.periodo);
+  for (const [campo, valor] of [["Cargo", cargo], ["Clínica", clinica], ["Período", periodo]]) {
     if (!valor) continue;
     const campoId = await db.campoPersonalizadoEncontrarOuCriar(businessNumberId, campo);
     await db.conversationCampoDefinir(businessNumberId, de, campoId, valor);
   }
-  await db.notaAdicionar(businessNumberId, de, `Formulário: ${nome || "-"} · ${cargo || "-"} · ${clinica || "-"}`);
+  await db.notaAdicionar(businessNumberId, de, `Formulário: ${[nome, cargo, clinica, periodo].filter(Boolean).join(" · ") || "-"}`);
   if (no.proximo_no_id) await avancarNoFluxoDinamico(no.proximo_no_id, de, businessNumberId, no.fluxo_id);
   else await db.setFluxoPasso(de, businessNumberId, null);
 }
