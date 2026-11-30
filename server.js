@@ -5574,7 +5574,8 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
 
   // Nós que enviam e seguem sem esperar resposta: 'seguir' (só texto), 'imagem' (acao_valor = chave no R2, em clientes/;
   // o texto vira legenda) e 'link' (acao_valor "Texto do botão|https://..."). A pausa curta mantém a ordem no celular.
-  if (["seguir", "imagem", "link"].includes(no.acao_tipo) && no.proximo_no_id) {
+  // Sem proximo_no_id, o nó é o ponto final (ex.: o presente com o botão de link).
+  if (["seguir", "imagem", "link"].includes(no.acao_tipo)) {
     if (no.acao_tipo === "imagem") {
       await enviarImagemDoFluxo(businessNumberId, de, no.acao_valor, no.texto);
     } else if (no.acao_tipo === "link") {
@@ -5583,6 +5584,7 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     } else {
       await enviarRespostaAutomatica(businessNumberId, de, no.texto);
     }
+    if (!no.proximo_no_id) return db.setFluxoPasso(de, businessNumberId, null);
     await new Promise((r) => setTimeout(r, 2000));
     return avancarNoFluxoDinamico(no.proximo_no_id, de, businessNumberId, fluxoId);
   }
