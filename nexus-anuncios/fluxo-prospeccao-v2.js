@@ -58,7 +58,7 @@ const FOTO = "clientes/nexus-prova-clinica.png"; // cópia coberta (sem nome, lo
   );
   const foto = await msg("Olha o que uma clínica nos mandou 👇", { acaoTipo: "imagem", acaoValor: FOTO, proximoNoId: chamada });
   const quem = await msg(
-    "Que bom falar com você! 😊 Prometo não tomar muito do seu tempo.\n\nSomos a *Nexus*, software de automação voltado a gerar leads qualificados: atendimento, agenda, retorno de pacientes e presença no Google com site indexado.\n\nAjudamos clínicas de odontologia e estética a cuidar da carteira de clientes, reter e aumentar o LTV (quanto cada paciente gera ao longo do tempo).",
+    "Que bom falar com você! 😊 Prometo não tomar muito do seu tempo.\n\nSomos a *Nexus*. Cuidamos do *gerenciamento de leads* e do *ranqueamento no Google*: cada contato acompanhado até o agendamento, e um site indexado para a sua clínica ser encontrada.\n\nAjudamos clínicas de odontologia e estética a organizar os contatos, reter pacientes e aumentar o LTV (quanto cada paciente gera ao longo do tempo).",
     { acaoTipo: "seguir", proximoNoId: foto }
   );
   await db.fluxoDinamicoDefinirNoInicial(fluxo, quem);
