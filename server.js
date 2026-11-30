@@ -5572,6 +5572,21 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     return;
   }
 
+  // Nós que enviam e seguem sem esperar resposta: 'seguir' (só texto), 'imagem' (acao_valor = chave no R2, em clientes/;
+  // o texto vira legenda) e 'link' (acao_valor "Texto do botão|https://..."). A pausa curta mantém a ordem no celular.
+  if (["seguir", "imagem", "link"].includes(no.acao_tipo) && no.proximo_no_id) {
+    if (no.acao_tipo === "imagem") {
+      await enviarImagemDoFluxo(businessNumberId, de, no.acao_valor, no.texto);
+    } else if (no.acao_tipo === "link") {
+      const [buttonText, url] = String(no.acao_valor || "").split("|");
+      await enviarRespostaAutomatica(businessNumberId, de, no.texto, undefined, undefined, { buttonText, url });
+    } else {
+      await enviarRespostaAutomatica(businessNumberId, de, no.texto);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+    return avancarNoFluxoDinamico(no.proximo_no_id, de, businessNumberId, fluxoId);
+  }
+
   const opcoes = await db.fluxoOpcoesDoNo(noId);
   const botoes = opcoes.length ? opcoes.map((o) => ({ id: o.botao_id, title: o.botao_titulo })) : undefined;
   // {{da_clinica}} no texto: "da <nome da clínica>" se o campo Clínica do contato estiver preenchido (ex.: lista importada), senão "da sua clínica".
@@ -5593,6 +5608,29 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     return;
   }
   await db.setFluxoPasso(de, businessNumberId, `fluxo_dinamico_${noId}`);
+}
+
+// Foto de um nó 'imagem'. Se falhar, o fluxo continua (a pessoa não pode ficar sem a mensagem seguinte).
+async function enviarImagemDoFluxo(businessNumberId, phone, chaveR2, legenda) {
+  if (await db.botEstaPausado(phone, businessNumberId)) return;
+  try {
+    const result = await wa.sendImage(businessNumberId, phone, await r2.urlAssinada(chaveR2, 900), legenda || undefined);
+    const agora = Date.now();
+    await db.upsertConversation(phone, businessNumberId, null, agora);
+    await db.insertMessage({
+      phone,
+      business_number_id: businessNumberId,
+      direction: "out",
+      type: "image",
+      body: legenda || null,
+      media_path: `/media/${String(chaveR2).replace(/^clientes\//, "")}`,
+      wa_message_id: result.messages?.[0]?.id || null,
+      status: "sent",
+      created_at: agora,
+    });
+  } catch (err) {
+    console.error("Erro ao enviar imagem do fluxo:", err.message);
+  }
 }
 
 async function registrarAvisoLeadQualificado(de, businessNumberId) {

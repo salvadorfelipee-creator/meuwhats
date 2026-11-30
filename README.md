@@ -2017,6 +2017,12 @@ manual, pela equipe (sem Google Agenda). Texto livre onde se esperava um botão 
 os links no texto, porque o nó de fluxo não envia botão de link. A frase `Quero o Raio-X` é a mensagem preenchida do
 anúncio: não mudar sem mudar o anúncio.
 
+**Prospecção (30/11/2026):** "Nexus - prospecção v2" (`nexus-anuncios/fluxo-prospeccao-v2.js`) só abre para contato marcado
+com `fluxo_passo = aguardando_fluxo_<id>` (campanha conectada ao fluxo): a primeira resposta recebe quem somos, a foto
+(`clientes/nexus-prova-clinica.png` no R2, cópia coberta) e a chamada com botões. Nós de fluxo que enviam e seguem sozinhos:
+`acao_tipo` `seguir`, `imagem` (chave do R2) e `link` (`Botão|URL`). A foto é conversa de cliente: precisa de autorização
+antes de envio a terceiros.
+
 ## Raio-X do site da Nexus (26/11/2026)
 
 A página `nexussite-br.vercel.app/raio-x/` envia as respostas para `POST /raiox` (`sendBeacon`, texto com JSON, só com essa
