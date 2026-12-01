@@ -2044,5 +2044,5 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - No painel: "Nexus 3150 (reserva)" em `PHONE_NUMBERS_JSON` (Render). Cópia anterior em `Documents\backup-PHONE_NUMBERS_JSON-2026-12-01.json`.
 - Etiquetas e fluxos 9–12 copiados (viraram 13–16; o 16 é o padrão) com as palavras-chave: `nexus-anuncios/copiar-para-numero-novo.js`.
 - Perfil (descrição, categoria, site, Instagram): `nexus-anuncios/preencher-perfil-numero-novo.js`.
-- Falta registrar na API (status `PENDING`): `node --env-file=.env nexus-anuncios/registrar-numero-novo.js`, rodado pelo próprio usuário (cria o PIN).
+- Registrado em 01/12/2026 (status `CONNECTED`) pela janela `nexus-anuncios/registrar-numero-janela.pyw`, com o PIN digitado pelo usuário. Foto e recado aplicados depois do registro.
 - O formulário do Raio-X do site (`raio-x.js`), o site e os anúncios continuam no 3180-4984.
