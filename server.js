@@ -5493,6 +5493,15 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
   const no = await db.fluxoNoObter(noId);
   if (!no) return;
 
+  // 'esperar' (acao_valor = minutos): para aqui e o agendador segue para o próximo nó na hora marcada. Só segue se a
+  // conversa continuar neste passo e sem pausa (quem foi atendido pela equipe ou mudou de fluxo não recebe).
+  if (no.tipo === "acao" && no.acao_tipo === "esperar") {
+    await db.fluxoEstadoContatoDefinir(businessNumberId, de, fluxoId, noId);
+    await db.setFluxoPasso(de, businessNumberId, `fluxo_dinamico_${noId}`);
+    await db.fluxoAgendar(businessNumberId, de, fluxoId, noId, Date.now() + Number(no.acao_valor || 1) * 60 * 1000);
+    return;
+  }
+
   if (no.tipo === "acao") {
     if (no.acao_tipo === "tag") await db.adicionarTagConversa(businessNumberId, de, Number(no.acao_valor));
     else if (no.acao_tipo === "pipeline") await db.atualizarPipelineConversa(de, businessNumberId, no.acao_valor);
@@ -5610,6 +5619,14 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     return;
   }
   await db.setFluxoPasso(de, businessNumberId, `fluxo_dinamico_${noId}`);
+}
+
+async function continuarFluxoEsperado(item) {
+  const conversa = await db.getConversation(item.phone, item.business_id);
+  if (conversa?.fluxo_passo !== `fluxo_dinamico_${item.no_id}`) return;
+  if (await db.botEstaPausado(item.phone, item.business_id)) return;
+  const no = await db.fluxoNoObter(item.no_id);
+  if (no?.proximo_no_id) await avancarNoFluxoDinamico(no.proximo_no_id, item.phone, item.business_id, item.fluxo_id);
 }
 
 // Foto de um nó 'imagem'. Se falhar, o fluxo continua (a pessoa não pode ficar sem a mensagem seguinte).
@@ -10750,6 +10767,20 @@ setInterval(async () => {
     }
   } catch (err) {
     console.error("Erro no agendador de broadcast intercalado:", err.message);
+  }
+}, 20 * 1000);
+
+// Continuação dos fluxos com nó 'esperar' (ver avancarNoFluxoDinamico).
+setInterval(async () => {
+  try {
+    if (!(await db.filaTemAlgoDevido("fluxo"))) return;
+    for (let i = 0; i < 20; i++) {
+      const item = await db.fluxoAgendadoRetirar();
+      if (!item) break;
+      await continuarFluxoEsperado(item);
+    }
+  } catch (err) {
+    console.error("Erro no agendador de fluxo com espera:", err.message);
   }
 }, 20 * 1000);
 

@@ -2047,3 +2047,9 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - Registrado em 01/12/2026 (status `CONNECTED`) pela janela `nexus-anuncios/registrar-numero-janela.pyw`, com o PIN digitado pelo usuário. Foto e recado aplicados depois do registro.
 - O formulário do Raio-X do site (`raio-x.js`), o site e os anúncios continuam no 3180-4984.
 - Anúncios (01/12): conjunto `120251337803120006` "SC | Raio-X | WhatsApp 3150-0090 | até sex 04/12 15h", artes 10/01/02, **PAUSADO** (`nexus-anuncios/anuncios-numero-novo.js`). Ao publicar, pausar o conjunto antigo `120251319712720006` (a verba do novo é o saldo dele) e reajustar `lifetime_budget` ao saldo do momento.
+
+## Anúncio Nexus: página do Raio-X e convite após 7 minutos (01/12/2026)
+
+- "Quero o Raio-X" (fluxos 12 e 16): saudação curta → chamada com botão para `/raio-x/` → 7 min → convite com [Agendar | No momento não]. A foto de prova saiu desse fluxo (o disparo, 11/15, não mudou). Script: `nexus-anuncios/fluxo-anuncio-pagina.js`.
+- Nó novo no motor: `tipo 'acao'`, `acao_tipo 'esperar'`, `acao_valor` = minutos. Fica na tabela `fluxo_agendado` (sobrevive a deploy). Não segue se o bot estiver pausado ou se a conversa tiver mudado de passo.
+- O botão de WhatsApp da página ainda aponta para o 3180-4984 (projeto nexus-site). Quem veio do 3150 e responder na página cai no outro número, e o convite do 3150 sai assim mesmo.

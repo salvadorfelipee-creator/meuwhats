@@ -31,6 +31,7 @@ const FILAS = {
   email: { tabela: "emails_agendados", coluna: "agendado_para" },
   retornos: { tabela: "retornos", coluna: "data_agendada" },
   posts: { tabela: "posts_agendados", coluna: "agendado_para" },
+  fluxo: { tabela: "fluxo_agendado", coluna: "executar_em" },
 };
 const FILA_RECALCULO_MAX_MS = 3 * 60 * 60 * 1000;
 const filaEstado = Object.fromEntries(Object.keys(FILAS).map((n) => [n, { sujo: true, proximo: 0, calculadoEm: 0 }]));
@@ -52,7 +53,7 @@ function contarConsultaEmail() {
 
 function notarEscritaNasFilas(sql) {
   if (!sql) return;
-  const mTab = /^\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM)\s+(broadcast_agendado|emails_agendados|retornos|posts_agendados)\b/i.exec(sql);
+  const mTab = /^\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM)\s+(broadcast_agendado|emails_agendados|retornos|posts_agendados|fluxo_agendado)\b/i.exec(sql);
   if (mTab) {
     const nome = Object.keys(FILAS).find((n) => FILAS[n].tabela === mTab[1].toLowerCase());
     filaEstado[nome].sujo = true;
@@ -634,6 +635,19 @@ const ready = (async () => {
     no_atual_id INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (business_id, phone)
+  )`);
+
+  // Nó de fluxo 'acao'/'esperar': continuação com hora marcada (sobrevive a reinício do servidor). Uma por contato.
+  await client.execute(`CREATE TABLE IF NOT EXISTS fluxo_agendado (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    fluxo_id INTEGER NOT NULL,
+    no_id INTEGER NOT NULL,
+    executar_em INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    claimed_at INTEGER,
+    UNIQUE (business_id, phone)
   )`);
 
   // Templates de e-mail (assunto + HTML) guardados no NOSSO banco — não dependemos do usuário
@@ -3049,6 +3063,27 @@ async function broadcastAgendarLote(businessId, itens, fluxoId) {
 // Mesma trava anti-duplicata de agendaProximoDevido/reelsProximoAgendadoDevido: marca
 // 'processing' com claimed_at antes de enviar, pra dois ticks do setInterval não mandarem a
 // mesma mensagem duas vezes se o envio anterior demorar mais que o intervalo do agendador.
+async function fluxoAgendar(businessId, phone, fluxoId, noId, executarEm) {
+  await ready;
+  await client.execute({
+    sql: `INSERT OR REPLACE INTO fluxo_agendado (business_id, phone, fluxo_id, no_id, executar_em) VALUES (?, ?, ?, ?, ?)`,
+    args: [businessId, phone, fluxoId, noId, executarEm],
+  });
+}
+
+// Reserva e já remove o próximo item vencido: uma mensagem de fluxo que falhar não é repetida (melhor faltar que duplicar).
+async function fluxoAgendadoRetirar() {
+  await ready;
+  const r = await client.execute({
+    sql: `SELECT * FROM fluxo_agendado WHERE executar_em <= ? ORDER BY executar_em ASC LIMIT 1`,
+    args: [Date.now()],
+  });
+  const item = r.rows[0];
+  if (!item) return null;
+  const apagado = await client.execute({ sql: `DELETE FROM fluxo_agendado WHERE id = ?`, args: [item.id] });
+  return apagado.rowsAffected ? item : null;
+}
+
 async function broadcastProximoDevido() {
   await ready;
   const agora = Date.now();
@@ -4980,6 +5015,8 @@ module.exports = {
   funilResumo,
   broadcastAgendarLote,
   broadcastProximoDevido,
+  fluxoAgendar,
+  fluxoAgendadoRetirar,
   broadcastMarcarEnviado,
   broadcastMarcarErro,
   broadcastPendentesResumo,
