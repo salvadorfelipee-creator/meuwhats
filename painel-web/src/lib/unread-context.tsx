@@ -184,7 +184,10 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
           timestamp: Number(c.updated_at || c.last_visitor_at || Date.now()),
           urgent: c.human_intent_stage === "requested",
         })
-        if (firstCheckRef.current && !unreadConversationsRef.current.has(chave)) recemSite.push(c)
+        // A única mensagem é a linha automática do botão de produto ("Tenho interesse em: ..."): fica na lista,
+        // mas não toca som nem abre aviso, pois a pessoa ainda não escreveu nada.
+        const soAbertura = /^Tenho interesse em:/.test(String(c.last_message || ""))
+        if (firstCheckRef.current && !unreadConversationsRef.current.has(chave) && !soAbertura) recemSite.push(c)
       }
       firstCheckRef.current = true
 
