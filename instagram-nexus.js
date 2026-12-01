@@ -120,6 +120,9 @@ module.exports = function criar({ db, montarFluxo, avancar }) {
       ? "[marcou vocês no story]"
       : (respostaStory ? "[resposta ao story] " : "") + (texto || (anexo ? "[anexo recebido]" : "[mensagem sem texto]"));
 
+    // Chegou algo sem texto nem anexo: anota só os nomes dos campos (sem conteúdo) para descobrir o que é.
+    if (!texto && !anexo) console.log("Instagram Nexus, evento sem texto:", Object.keys(msg || postback).join(","));
+
     const antes = await db.getConversation(de, CANAL);
     const ultimas = await db.ultimasMensagens(de, CANAL, 20);
     await registrar(de, "in", corpo, idExterno);
