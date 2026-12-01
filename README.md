@@ -2053,3 +2053,4 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - "Quero o Raio-X" (fluxos 12 e 16): saudação curta → chamada com botão para `/raio-x/` → 7 min → convite com [Agendar | No momento não]. A foto de prova saiu desse fluxo (o disparo, 11/15, não mudou). Script: `nexus-anuncios/fluxo-anuncio-pagina.js`.
 - Nó novo no motor: `tipo 'acao'`, `acao_tipo 'esperar'`, `acao_valor` = minutos. Fica na tabela `fluxo_agendado` (sobrevive a deploy). Não segue se o bot estiver pausado ou se a conversa tiver mudado de passo.
 - O botão de WhatsApp da página ainda aponta para o 3180-4984 (projeto nexus-site). Quem veio do 3150 e responder na página cai no outro número, e o convite do 3150 sai assim mesmo.
+- 01/12: **publicado** a pedido ("ative tudo"): conjunto `120251337803120006` ATIVO com as 10 artes e R$ 66,65 até 04/12 15h; conjunto antigo `120251319712720006` pausado.

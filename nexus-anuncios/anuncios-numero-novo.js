@@ -1,4 +1,4 @@
-// 01/12/2026: conjunto do Raio-X apontando para o (47) 3150-0090, com as artes 10, 01 e 02. TUDO PAUSADO.
+// 01/12/2026: conjunto do Raio-X apontando para o (47) 3150-0090, com as artes do anterior. Cria tudo PAUSADO.
 // Verba = o que sobrou do conjunto anterior, até sexta 04/12 às 15h. Roda uma vez (reaproveita o que já existir).
 // Uso: node --env-file=.env nexus-anuncios/anuncios-numero-novo.js
 const B = "https://graph.facebook.com/v21.0/";
@@ -6,7 +6,7 @@ const ACT = "act_945463391448600"; // dividida com a Felizcred: este script só 
 const PAGINA = "1512388375281177", NUMERO = "554731500090", ANTIGO = "554731804984";
 const CONJUNTO_ANTIGO = "120251319712720006";
 const NOME = "SC | Raio-X | WhatsApp 3150-0090 | até sex 04/12 15h";
-const ANUNCIOS = ["120251319724310006", "120251319714400006", "120251319715280006"]; // 10, 01, 02
+let ANUNCIOS; // as artes do conjunto anterior (as 10, a pedido do usuário em 01/12)
 
 async function graph(caminho, corpo) {
   const o = { headers: { Authorization: "Bearer " + process.env.NEXUS_ADS_TOKEN } };
@@ -21,6 +21,7 @@ async function graph(caminho, corpo) {
 
 (async () => {
   const velho = await graph(`${CONJUNTO_ANTIGO}?fields=campaign_id,targeting,budget_remaining`);
+  ANUNCIOS = (await graph(`${CONJUNTO_ANTIGO}/ads?fields=name&limit=20`)).data.map((a) => a.id);
   const existentes = (await graph(`${velho.campaign_id}/adsets?fields=name&limit=50`)).data;
   let conjunto = existentes.find((a) => a.name === NOME)?.id;
   if (!conjunto) {
