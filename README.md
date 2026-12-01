@@ -2032,27 +2032,26 @@ antes de envio a terceiros.
 
 A página `nexussite-br.vercel.app/raio-x/` envia as respostas para `POST /raiox` (`sendBeacon`, texto com JSON, só com essa
 origem; se o site mudar de domínio, trocar `ORIGEM` em `raio-x.js`). Quando chega no número da Nexus a mensagem com
-`Código: RX-XXXXXX`, o painel grava uma nota amarela (`direction="note"`, `type="nota"`, nunca enviada ao cliente), põe a
+`Código: RX-XXXXXX` (no 3150-0090 ou no 3180-4984), o painel grava uma nota amarela (`direction="note"`, `type="nota"`, nunca enviada ao cliente), põe a
 tag "Raio-X", manda uma saudação (única mensagem automática; texto em `saudacao` de `raio-x.js`), pausa o robô por 24 h e
-marca `fluxo_passo="raiox_atendimento"`, que impede o menu da campanha e os lembretes depois disso. As respostas ficam na tabela `raiox_respostas` por 30 dias; a nota fica na conversa.
+marca `fluxo_passo="raiox_atendimento"`, que impede o menu da campanha e os lembretes depois disso. A mensagem sem código do botão "fazer com um especialista" recebe resposta própria, a mesma tag e a mesma pausa (sem nota). Quem tem a tag "Raio-X" não recebe o convite de 7 minutos. Teste: `node --test tests/raio-x.test.cjs`. As respostas ficam na tabela `raiox_respostas` por 30 dias; a nota fica na conversa.
 Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no total.
 
 ## Número reserva da Nexus: (47) 3150-0090 (01/12/2026)
 
 - `phone_number_id` 1519956041191918, na mesma WABA da Nexus (2241797536694166). Nome de exibição "Nexus" em análise.
-- **Não usar ainda** (pedido do usuário, para não arriscar banimento). Modelos seguem bloqueados nele: a trava só libera o 3180-4984.
+- 01/12/2026: o Raio-X passou a ser todo neste número (o site já o abre). Modelos seguem bloqueados nele: a trava só libera o 3180-4984.
 - No painel: "Nexus 3150 (reserva)" em `PHONE_NUMBERS_JSON` (Render). Cópia anterior em `Documents\backup-PHONE_NUMBERS_JSON-2026-12-01.json`.
 - Etiquetas e fluxos 9–12 copiados (viraram 13–16; o 16 é o padrão) com as palavras-chave: `nexus-anuncios/copiar-para-numero-novo.js`.
 - Perfil (descrição, categoria, site, Instagram): `nexus-anuncios/preencher-perfil-numero-novo.js`.
 - Registrado em 01/12/2026 (status `CONNECTED`) pela janela `nexus-anuncios/registrar-numero-janela.pyw`, com o PIN digitado pelo usuário. Foto e recado aplicados depois do registro.
-- O formulário do Raio-X do site (`raio-x.js`), o site e os anúncios continuam no 3180-4984.
 - Anúncios (01/12): conjunto `120251337803120006` "SC | Raio-X | WhatsApp 3150-0090 | até sex 04/12 15h", artes 10/01/02, **PAUSADO** (`nexus-anuncios/anuncios-numero-novo.js`). Ao publicar, pausar o conjunto antigo `120251319712720006` (a verba do novo é o saldo dele) e reajustar `lifetime_budget` ao saldo do momento.
 
 ## Anúncio Nexus: página do Raio-X e convite após 7 minutos (01/12/2026)
 
 - "Quero o Raio-X" (fluxos 12 e 16): saudação curta → chamada com botão para `/raio-x/` → 7 min → convite com [Agendar | No momento não]. A foto de prova saiu desse fluxo (o disparo, 11/15, não mudou). Script: `nexus-anuncios/fluxo-anuncio-pagina.js`.
 - Nó novo no motor: `tipo 'acao'`, `acao_tipo 'esperar'`, `acao_valor` = minutos. Fica na tabela `fluxo_agendado` (sobrevive a deploy). Não segue se o bot estiver pausado ou se a conversa tiver mudado de passo.
-- O botão de WhatsApp da página ainda aponta para o 3180-4984 (projeto nexus-site). Quem veio do 3150 e responder na página cai no outro número, e o convite do 3150 sai assim mesmo.
+- 01/12: o botão de WhatsApp da página passou a abrir o 3150-0090.
 - 01/12: **publicado** a pedido ("ative tudo"): conjunto `120251337803120006` ATIVO com as 10 artes e R$ 66,65 até 04/12 15h; conjunto antigo `120251319712720006` pausado.
 
 ## Instagram @nexusssites: automações do Raio-X (01/12/2026)

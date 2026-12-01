@@ -5627,6 +5627,7 @@ async function continuarFluxoEsperado(item) {
   const conversa = await db.getConversation(item.phone, item.business_id);
   if (conversa?.fluxo_passo !== `fluxo_dinamico_${item.no_id}`) return;
   if (await db.botEstaPausado(item.phone, item.business_id)) return;
+  if (await raioX.jaPediu(db, item.phone, item.business_id)) return;
   const no = await db.fluxoNoObter(item.no_id);
   if (no?.proximo_no_id) await avancarNoFluxoDinamico(no.proximo_no_id, item.phone, item.business_id, item.fluxo_id);
 }
@@ -6477,7 +6478,7 @@ async function processarEntry(entry) {
               console.error("Erro ao registrar saída de mensagens:", err.message);
             }
           } else if (await raioX.tratarMensagem(db, { de, businessNumberId, corpo, quando, enviar: (texto) => enviarRespostaAutomatica(businessNumberId, de, texto) })) {
-            // Veio do Raio-X: só a saudação e a nota amarela; daí em diante a equipe assume.
+            // Veio do Raio-X: só a resposta automática (e a nota amarela, se veio com código); daí em diante a equipe assume.
             mensagemJaTratada = true;
           } else if (normalizarTexto(corpo) === "menu") {
             try {

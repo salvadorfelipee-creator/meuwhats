@@ -1,16 +1,21 @@
 // Raio-X da clínica (https://nexussite-br.vercel.app/raio-x/): a página envia as respostas quando a pessoa toca no
 // botão do WhatsApp; ao chegar a mensagem com o código, o painel grava uma nota amarela na conversa que só a equipe vê.
-const NUMERO_NEXUS = "1512976205221650";
+// (47) 3150-0090, que o site abre, e o 3180-4984, para quem ainda chega por link antigo.
+const NUMEROS_NEXUS = ["1519956041191918", "1512976205221650"];
 const ORIGEM = "https://nexussite-br.vercel.app";
 const REGEX_CODIGO = /\bRX-[A-Z2-9]{6}\b/i;
 // fluxo_passo de quem veio do formulário: sem menu da campanha nem lembrete, mesmo se voltar a escrever depois de 24 h.
 const PASSO = "raiox_atendimento";
+const ETIQUETA = "Raio-X";
+// Botão da página para quem prefere fazer junto com um especialista: chega sem código.
+const REGEX_ESPECIALISTA = /fazendo o raio-?x no site e prefiro fazer com um especialista/i;
+const RESPOSTA_ESPECIALISTA = "Oi! 👋 Vamos fazer o Raio-X juntos, numa chamada gratuita um a um. Qual o seu nome, o nome da clínica e o melhor período para você?";
 
-/** Única mensagem automática para quem veio do formulário (texto livre, dentro da janela de 24 h: sem custo de template). */
+/** Única mensagem automática para quem veio do formulário com código (texto livre, dentro da janela de 24 h: sem custo de template). */
 function saudacao(nome) {
   const primeiro = String(nome || "").trim().split(/\s+/)[0];
   const chamado = /^\p{L}{2,20}$/u.test(primeiro) ? `, ${primeiro}` : "";
-  return `Oi${chamado}! 👋 Recebemos o seu Raio-X por aqui. Vamos olhar as suas respostas e já te mandamos a análise completa e as outras 36 mensagens.`;
+  return `Oi${chamado}! 👋 Recebemos o seu Raio-X. Vamos marcar sua chamada gratuita de 20 a 30 minutos? Me diga qual período é melhor: manhã, tarde ou noite.`;
 }
 
 const texto = (v, max = 80) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
@@ -78,50 +83,67 @@ function formatarNota(r) {
     ...r.areas.map((a) => `${marca(a[1])} ${a[0]}: ${a[1]}`),
     "",
     `Atacar primeiro: ${fracas.join(", ")}`,
-    "Prometido: enviar as 50 mensagens e as sugestões das outras áreas.",
+    "Prometido: chamada de vídeo gratuita de 20 a 30 minutos.",
   ].filter((l) => l !== false && l !== undefined && l !== null).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 /**
- * Chamado para cada texto recebido. Devolve true se a mensagem é de um Raio-X (o chamador não deve disparar robô).
+ * Chamado para cada texto recebido. Devolve true se a mensagem é de um Raio-X (o chamador não deve disparar robô):
+ * com código (formulário respondido) ou o pedido de fazer junto com um especialista (sem código).
  * A nota entra 1 ms antes da mensagem do cliente, para a conversa continuar contando como "aguardando resposta".
  */
 async function tratarMensagem(db, { de, businessNumberId, corpo, quando, enviar }) {
-  if (businessNumberId !== NUMERO_NEXUS) return false;
-  const achado = String(corpo || "").match(REGEX_CODIGO);
-  if (!achado) return false;
-  const codigo = achado[0].toUpperCase();
+  if (!NUMEROS_NEXUS.includes(businessNumberId)) return false;
+  const codigo = String(corpo || "").match(REGEX_CODIGO)?.[0].toUpperCase();
+  if (!codigo && !REGEX_ESPECIALISTA.test(String(corpo || ""))) return false;
   let dados = null;
-  try {
-    dados = await db.raioXObter(codigo);
-  } catch (err) {
-    console.error("Erro ao ler Raio-X:", err.message);
+  if (codigo) {
+    try {
+      dados = await db.raioXObter(codigo);
+    } catch (err) {
+      console.error("Erro ao ler Raio-X:", err.message);
+    }
   }
-  // A saudação sai antes da pausa: o envio automático respeita a pausa, então não repete se a equipe já assumiu ou se
-  // a pessoa reenviar o código. Falha no envio não pode impedir de calar o robô.
+  // A resposta sai antes da pausa: o envio automático respeita a pausa, então não repete se a equipe já assumiu ou se
+  // a pessoa reenviar. Falha no envio não pode impedir de calar o robô.
   try {
-    await enviar(saudacao(dados?.nome));
+    await enviar(codigo ? saudacao(dados?.nome) : RESPOSTA_ESPECIALISTA);
   } catch (err) {
     console.error("Erro ao saudar Raio-X:", err.message);
   }
   try {
-    // Cala o robô antes da nota: se a nota falhar, a campanha ainda assim não entra em cima da pessoa.
+    // Cala o robô e etiqueta antes da nota: se a nota falhar, a campanha e o convite ainda assim não entram em cima.
     await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
     await db.setFluxoPasso(de, businessNumberId, PASSO);
-    await db.insertMessage({
-      phone: de,
-      business_number_id: businessNumberId,
-      direction: "note",
-      type: "nota",
-      body: dados ? formatarNota(dados) : `📋 RAIO-X · só você vê · ${codigo}\nAs respostas não chegaram ao painel. Peça para a pessoa mandar um print do resultado.`,
-      created_at: quando - 1,
-    });
-    const tagId = await db.tagEncontrarOuCriar(businessNumberId, "Raio-X", "#EA580C");
+    const tagId = await db.tagEncontrarOuCriar(businessNumberId, ETIQUETA, "#EA580C");
     await db.adicionarTagConversaSeAusente(businessNumberId, de, tagId, "automatico");
+    if (codigo) {
+      await db.insertMessage({
+        phone: de,
+        business_number_id: businessNumberId,
+        direction: "note",
+        type: "nota",
+        body: dados ? formatarNota(dados) : `📋 RAIO-X · só você vê · ${codigo}
+As respostas não chegaram ao painel. Peça para a pessoa mandar um print do resultado.`,
+        created_at: quando - 1,
+      });
+    }
   } catch (err) {
     console.error("Erro ao anexar Raio-X:", err.message);
   }
   return true;
 }
 
-module.exports = { ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem };
+/**
+ * Quem já mandou uma mensagem do Raio-X (etiqueta em qualquer número da Nexus) não recebe o convite do fluxo, mesmo que
+ * recomece o fluxo depois de vencida a pausa de 24 h.
+ */
+async function jaPediu(db, phone, businessNumberId) {
+  if (!NUMEROS_NEXUS.includes(businessNumberId)) return false;
+  for (const numero of NUMEROS_NEXUS) {
+    if (await db.tagDaConversaDesde(numero, phone, ETIQUETA)) return true;
+  }
+  return false;
+}
+
+module.exports = { ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem, jaPediu };
