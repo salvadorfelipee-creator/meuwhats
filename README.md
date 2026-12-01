@@ -2036,3 +2036,13 @@ origem; se o site mudar de domínio, trocar `ORIGEM` em `raio-x.js`). Quando che
 tag "Raio-X", manda uma saudação (única mensagem automática; texto em `saudacao` de `raio-x.js`), pausa o robô por 24 h e
 marca `fluxo_passo="raiox_atendimento"`, que impede o menu da campanha e os lembretes depois disso. As respostas ficam na tabela `raiox_respostas` por 30 dias; a nota fica na conversa.
 Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no total.
+
+## Número reserva da Nexus: (47) 3150-0090 (01/12/2026)
+
+- `phone_number_id` 1519956041191918, na mesma WABA da Nexus (2241797536694166). Nome de exibição "Nexus" em análise.
+- **Não usar ainda** (pedido do usuário, para não arriscar banimento). Modelos seguem bloqueados nele: a trava só libera o 3180-4984.
+- No painel: "Nexus 3150 (reserva)" em `PHONE_NUMBERS_JSON` (Render). Cópia anterior em `Documents\backup-PHONE_NUMBERS_JSON-2026-12-01.json`.
+- Etiquetas e fluxos 9–12 copiados (viraram 13–16; o 16 é o padrão) com as palavras-chave: `nexus-anuncios/copiar-para-numero-novo.js`.
+- Perfil (descrição, categoria, site, Instagram): `nexus-anuncios/preencher-perfil-numero-novo.js`.
+- Falta registrar na API (status `PENDING`): `node --env-file=.env nexus-anuncios/registrar-numero-novo.js`, rodado pelo próprio usuário (cria o PIN).
+- O formulário do Raio-X do site (`raio-x.js`), o site e os anúncios continuam no 3180-4984.
