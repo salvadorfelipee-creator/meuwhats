@@ -11,11 +11,20 @@ const ETIQUETA = "Raio-X";
 const REGEX_ESPECIALISTA = /fazendo o raio-?x no site e prefiro fazer com um especialista/i;
 const RESPOSTA_ESPECIALISTA = "Oi! 👋 Vamos fazer o Raio-X juntos, numa chamada gratuita um a um. Qual o seu nome, o nome da clínica e o melhor período para você?";
 
-/** Única mensagem automática para quem veio do formulário com código (texto livre, dentro da janela de 24 h: sem custo de template). */
-function saudacao(nome) {
+/**
+ * Única mensagem automática para quem veio do formulário com código (texto livre, dentro da janela de 24 h: sem custo
+ * de template). Curiosidade + ganho + pergunta fácil de responder. Com as respostas em mãos, cita a área de menor nota.
+ */
+function saudacao(nome, dados) {
   const primeiro = String(nome || "").trim().split(/\s+/)[0];
   const chamado = /^\p{L}{2,20}$/u.test(primeiro) ? `, ${primeiro}` : "";
-  return `Oi${chamado}! 👋 Recebemos o seu Raio-X. Vamos marcar sua chamada gratuita de 20 a 30 minutos? Me diga qual período é melhor: manhã, tarde ou noite.`;
+  const fraca = [...(dados?.areas || [])].sort((x, y) => x[1] - y[1])[0];
+  const achado = fraca?.[0] ? `: *${fraca[0]}*, a menor nota do seu resultado (${fraca[1]}/100)` : "";
+  return `Oi${chamado}! 👋 Recebi o seu Raio-X e já vi onde sua clínica mais perde pacientes${achado}.
+
+Na chamada de vídeo gratuita de 20 a 30 minutos eu te mostro como corrigir isso, olhando só a sua clínica.
+
+Qual período eu reservo para você: manhã, tarde ou noite?`;
 }
 
 const texto = (v, max = 80) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
@@ -107,7 +116,7 @@ async function tratarMensagem(db, { de, businessNumberId, corpo, quando, enviar 
   // A resposta sai antes da pausa: o envio automático respeita a pausa, então não repete se a equipe já assumiu ou se
   // a pessoa reenviar. Falha no envio não pode impedir de calar o robô.
   try {
-    await enviar(codigo ? saudacao(dados?.nome) : RESPOSTA_ESPECIALISTA);
+    await enviar(codigo ? saudacao(dados?.nome, dados) : RESPOSTA_ESPECIALISTA);
   } catch (err) {
     console.error("Erro ao saudar Raio-X:", err.message);
   }

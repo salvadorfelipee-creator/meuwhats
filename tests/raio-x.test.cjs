@@ -28,7 +28,11 @@ for (const numero of [N3150, N3180]) {
   test(`mensagem com código em ${numero}: saudação nova, pausa, etiqueta e nota`, async () => {
     const { feito, tratar } = falso();
     assert.equal(await tratar(COM_CODIGO, numero), true);
-    assert.deepEqual(feito.enviadas, ["Oi, Ana! 👋 Recebemos o seu Raio-X. Vamos marcar sua chamada gratuita de 20 a 30 minutos? Me diga qual período é melhor: manhã, tarde ou noite."]);
+    assert.deepEqual(feito.enviadas, [[
+      "Oi, Ana! 👋 Recebi o seu Raio-X e já vi onde sua clínica mais perde pacientes: *Agenda*, a menor nota do seu resultado (40/100).",
+      "Na chamada de vídeo gratuita de 20 a 30 minutos eu te mostro como corrigir isso, olhando só a sua clínica.",
+      "Qual período eu reservo para você: manhã, tarde ou noite?",
+    ].join("\n\n")]);
     assert.ok(feito.pausa > Date.now());
     assert.equal(feito.passo, raioX.PASSO);
     assert.ok(feito.tags.has(`${numero}|Raio-X`));
