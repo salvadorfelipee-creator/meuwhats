@@ -1138,7 +1138,7 @@ function ChannelChatsPage() {
               const corProduto = interessado ? (tags.find((t) => /consignado|clt/i.test(t.nome))?.cor || "#15803D") : null
               const estagiosLista = pipelineEstagiosPara(current?.label)
               const estagio = estagiosLista.find((e) => e.id === c.pipeline_estagio)
-              const ehInstagram = c.channel === "instagram" || c.business_number_id === "instagram" || (!todos && current?.id === "instagram")
+              const ehInstagram = c.channel === "instagram" || c.business_number_id === "instagram" || (!todos && current?.kind === "instagram")
               return (
               <button
                 key={`${c.business_number_id}|${c.phone}`}
@@ -1342,7 +1342,7 @@ function ChannelChatsPage() {
 
               {/* Janela de 24h do WhatsApp — depois dela só dá pra mandar template aprovado.
                   Instagram não tem essa janela. */}
-              {current?.id !== "instagram" &&
+              {current?.kind !== "instagram" &&
                 (() => {
                   const restante = conversaAtual.last_inbound_at
                     ? 24 * 60 - (Date.now() - conversaAtual.last_inbound_at) / 60000
@@ -1888,7 +1888,7 @@ function ChannelChatsPage() {
               key={conversaAtual.phone}
               conversation={conversaAtual}
               businessId={current.id}
-              mostrarPipelineTags={current.id !== "instagram"}
+              mostrarPipelineTags={current.kind !== "instagram"}
               onSaved={carregarConversas}
               onUsarTexto={setTexto}
             />
@@ -2659,7 +2659,7 @@ function ContactDetails({
   const [fluxosReabrir, setFluxosReabrir] = React.useState<FluxoDinamico[]>([])
   const [fluxoReabrirId, setFluxoReabrirId] = React.useState("")
   React.useEffect(() => {
-    if (businessId === "instagram") return
+    if (businessId.startsWith("instagram")) return
     api.fluxos(businessId).then(setFluxosReabrir).catch(() => {})
   }, [businessId])
   const [reabrirMsg, setReabrirMsg] = React.useState<string | null>(null)
@@ -2680,7 +2680,7 @@ function ContactDetails({
 
   const [retornos, setRetornos] = React.useState<Retorno[]>([])
   const carregarRetornos = React.useCallback(() => {
-    if (businessId === "instagram") return
+    if (businessId.startsWith("instagram")) return
     api.retornosDaConversa(businessId, conversation.phone).then(setRetornos).catch(() => {})
   }, [businessId, conversation.phone])
 
@@ -2880,6 +2880,7 @@ function ContactDetails({
 
   function nomeDoCanal(businessNumberId: string) {
     if (businessNumberId === "instagram") return "Instagram"
+    if (businessNumberId === "instagram_nexus") return "Instagram Nexus"
     if (businessNumberId === "site") return "Chat do site"
     return channels.find((c) => c.id === businessNumberId)?.label || businessNumberId
   }
@@ -3064,7 +3065,7 @@ function ContactDetails({
       {/* Copiloto de vendas (IA) — rascunho de resposta + leitura estratégica da conversa,
           pré-computado em background pelo servidor (ver /sugestao-resposta). Nunca manda nada
           sozinho: só preenche o campo de digitar quando a pessoa clica "Usar". */}
-      {businessId !== "instagram" && copiloto?.texto && (
+      {!businessId.startsWith("instagram") && copiloto?.texto && (
         <div className="rounded-xl border border-violet-300/60 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-900/50 p-3 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-violet-800 dark:text-violet-400 uppercase tracking-wide">
@@ -3234,7 +3235,7 @@ function ContactDetails({
         </Secao>
       )}
 
-      {businessId !== "instagram" && (
+      {!businessId.startsWith("instagram") && (
         <Secao icon={CalendarClock} titulo="Retornos agendados">
           {conversation.email && (
             <p className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1">
@@ -3274,13 +3275,13 @@ function ContactDetails({
         </Secao>
       )}
 
-      {businessId !== "instagram" && (
+      {!businessId.startsWith("instagram") && (
         <div className="rounded-xl border p-3">
           <NotasSecao businessId={businessId} phone={conversation.phone} />
         </div>
       )}
 
-      {businessId !== "instagram" && (
+      {!businessId.startsWith("instagram") && (
         <div className="rounded-xl border p-3">
           <AtividadesSecao businessId={businessId} phone={conversation.phone} refreshKey={ativRefresh} />
         </div>
@@ -3288,7 +3289,7 @@ function ContactDetails({
 
       {/* Ações operacionais (exportar, reabrir fluxo) vão por último — é o que se usa menos
           vezes por conversa, não precisa competir por atenção com o que muda toda hora. */}
-      {businessId !== "instagram" && (
+      {!businessId.startsWith("instagram") && (
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center gap-2 flex-wrap">
             <ExportarConversaBotao businessId={businessId} phone={conversation.phone} />

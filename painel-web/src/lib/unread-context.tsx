@@ -146,7 +146,7 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
       const recemAtrasadas: typeof lista = []
       for (const c of lista) {
         if (!c.nao_lida) continue
-        const chId = c.channel === "instagram" ? "instagram" : c.business_number_id
+        const chId = c.business_number_id
         const chave = chaveConversa(chId, c.phone)
         next.add(chave)
         const canal = channelsRef.current.find((ch) => ch.id === chId)
@@ -190,7 +190,7 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
 
       let tocouSom = false
       for (const c of recemNaoLidas) {
-        const chId = c.channel === "instagram" ? "instagram" : c.business_number_id
+        const chId = c.business_number_id
         const chave = chaveConversa(chId, c.phone)
         // Segunda trava contra a janela de corrida entre os polls: se a conversa está aberta
         // com a aba em foco AGORA, o próximo poll de mensagens já vai marcar como lida no
@@ -239,7 +239,7 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
       // notificação própria (tag separada da de "nova mensagem" acima, pra não colidir/substituir
       // uma pela outra no navegador).
       for (const c of recemAtrasadas) {
-        const chId = c.channel === "instagram" ? "instagram" : c.business_number_id
+        const chId = c.business_number_id
         const chave = chaveConversa(chId, c.phone)
         const olhandoAgora = activeRef.current.channelId === chId && activeRef.current.phone === c.phone && document.hasFocus()
         if (olhandoAgora) continue

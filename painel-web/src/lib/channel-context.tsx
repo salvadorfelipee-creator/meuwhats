@@ -58,6 +58,7 @@ export function ChannelProvider({ children }: { children: React.ReactNode }) {
     () => [
       ...numbers.map((n) => ({ id: n.id, label: n.label, kind: "whatsapp" as const, company: companyForLabel(n.label) })),
       { id: "instagram", label: "Instagram", kind: "instagram" as const, company: "felizcred" as const },
+      { id: "instagram_nexus", label: "Instagram Nexus", kind: "instagram" as const, company: "nexus" as const },
       { id: "site", label: "Site FelizCred", kind: "site" as const, company: "felizcred" as const },
     ],
     [numbers],

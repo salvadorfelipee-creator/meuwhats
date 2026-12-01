@@ -2058,3 +2058,12 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 ## Instagram @nexusssites: automações do Raio-X (01/12/2026)
 
 Feitas no Meta Business Suite (Caixa de Entrada → Automações), não no painel: resposta automática à primeira mensagem, "Comentar para enviar mensagem - Raio-X comentario" (raio-x, raio x, raiox, quero) e pergunta frequente "Quero o Raio-X" no Instagram. O texto tem o link de `/raio-x/` e o WhatsApp do 3150-0090. Business Suite não tem a espera de 7 minutos. O link da bio só muda pelo celular (ainda apontava para o 3180-4984).
+
+## Instagram da Nexus no painel (01/12/2026)
+
+- Canal `instagram_nexus` ("Instagram Nexus", empresa Sites Nexus). Código em `instagram-nexus.js`; o webhook separa pela conta (`17841450714215905`), então evento da Nexus nunca passa pelas respostas da FelizCred.
+- Fluxo criado por `nexus-anuncios/fluxo-instagram.js` (cópia do fluxo 16, editável no painel): saudação, chamada com botão para o Raio-X, convite após 7 minutos; "Agendar" pergunta o período. Começa por direct novo, palavra "raio x"/"quero", menção ou resposta de story. Comentário com a palavra: uma mensagem privada com botão e resposta pública.
+- Curtida e novo seguidor: a Meta não permite enviar mensagem.
+- Variável no Render: `INSTAGRAM_NEXUS_ACCESS_TOKEN` (token "Login do Instagram", gerado no app da Meta; vale cerca de 60 dias e precisa ser renovado).
+- Depois de colocar o token: assinar o webhook (`messages,messaging_postbacks,comments,live_comments`), testar e desligar as 3 automações do Meta Business Suite para não responder duas vezes.
+- Pendência encontrada: o `INSTAGRAM_ACCESS_TOKEN` atual da FelizCred (usuário do sistema) não tem permissão de mensagens, então o direct da FelizCred não é lido nem respondido pelo painel.

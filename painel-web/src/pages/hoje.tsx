@@ -42,7 +42,7 @@ function camposDe(c: Conversation): Record<string, string> {
 // Qual "canal" (id usado por abrirConversa/useUnread) essa conversa pertence — mesma regra que
 // unread-context.tsx usa pra montar a chave de conversa cross-canal.
 function canalDe(c: Conversation): string {
-  return c.channel === "instagram" ? "instagram" : c.business_number_id
+  return c.business_number_id
 }
 
 function parseValorReais(raw: string | undefined): number {

@@ -778,7 +778,7 @@ function InstagramEnvioDialog({
     setResultados({})
     for (const c of contatos) {
       try {
-        await api.reply("instagram", c.phone, valor)
+        await api.reply(c.business_number_id, c.phone, valor)
         setResultados((prev) => ({ ...prev, [c.phone]: "ok" }))
       } catch (e) {
         setResultados((prev) => ({ ...prev, [c.phone]: e instanceof Error ? e.message : "erro" }))

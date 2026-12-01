@@ -12,6 +12,7 @@ const db = require("./db");
 const raioX = require("./raio-x");
 const wa = require("./whatsapp");
 const ig = require("./instagram");
+const criarInstagramNexus = require("./instagram-nexus");
 const ads = require("./ads");
 const tg = require("./telegram");
 const publique = require("./publique");
@@ -1044,7 +1045,7 @@ async function avisarLinkProntoNoWhatsApp(row) {
   if (!tel || !comToken?.tracking_token) return;
   const url = `https://www.felizcred.com.br/app/?t=${encodeURIComponent(comToken.tracking_token)}`;
   for (const c of await db.conversasPorTelefoneTodosCanais(tel)) {
-    if (c.business_number_id === "instagram") continue;
+    if (ehInstagram(c.business_number_id)) continue;
     const ultima = await db.ultimaMensagemEntrada(c.phone, c.business_number_id);
     if (!ultima || Date.now() - ultima > 23 * 3600 * 1000) continue;
     await enviarRespostaAutomatica(c.business_number_id, c.phone, "Seu link de autorização já está pronto ✅ Toque no botão para voltar à sua simulação e autorizar.", null, null, { buttonText: "Autorizar agora", url });
@@ -1799,6 +1800,7 @@ const RESPOSTAS_BOTAO = {
 async function enviarRespostaAutomatica(businessNumberId, phone, texto, botoes, lista, cta) {
   // Atendente humano respondeu pelo painel: bot pausado nessa conversa até religar ou vencer a janela.
   if (await db.botEstaPausado(phone, businessNumberId)) return;
+  if (businessNumberId === igNexus.CANAL) return igNexus.enviarDoFluxo(phone, texto, lista ? lista.opcoes : botoes, cta);
   // Botão de link recusado pela Meta (texto longo, URL inválida...): o cliente não pode ficar sem resposta, então
   // manda o mesmo texto com o link escrito.
   let result = null;
@@ -2076,7 +2078,7 @@ async function marcarNaoAprovadoSite(row) {
     const tel = await db.siteChatTelefoneDe(row.conversation_id);
     if (!tel) return;
     for (const c of await db.conversasPorTelefoneTodosCanais(tel)) {
-      if (c.business_number_id === "instagram") continue;
+      if (ehInstagram(c.business_number_id)) continue;
       if (row.provider === "unnotech" && unnoSite.ehFgts(row) && row.etapa === "sem_oferta" && unnoSite.lerBlob(row).categoria === "sem_saldo") await marcarFgtsConsultado(c.phone, c.business_number_id);
       const tagId = await db.tagEncontrarOuCriar(c.business_number_id, TAG_NAO_APROVADO, "#dc2626");
       if (await db.adicionarTagConversaSeAusente(c.business_number_id, c.phone, tagId, "automatico")) {
@@ -2096,7 +2098,7 @@ async function fgtsJaSemSaldo(cpf, telefone) {
     if (cpf && await db.siteChatFgtsSemOfertaPorCpf(cpf)) return true;
     if (telefone) {
       for (const c of await db.conversasPorTelefoneTodosCanais(telefone)) {
-        if (c.business_number_id === "instagram") continue;
+        if (ehInstagram(c.business_number_id)) continue;
         if (await fgtsJaConsultado(c.phone, c.business_number_id)) return true;
       }
     }
@@ -2502,7 +2504,7 @@ async function nomearContatoPeloSite({ phone, nome, cpf }) {
   const nomeContato = nomeContatoComCpf(cpf, nomeLimpo);
   try {
     for (const c of await db.conversasPorTelefoneTodosCanais(phone)) {
-      if (c.business_number_id === "instagram") continue;
+      if (ehInstagram(c.business_number_id)) continue;
       const atual = String(c.name || "").trim();
       if (atual && !/^(FGTS\s+)?\+?[\d\s()-]+$/i.test(atual)) continue; // já tem nome de verdade
       await db.renomearConversa(c.phone, c.business_number_id, nomeContato);
@@ -2517,7 +2519,7 @@ async function nomearContatoPeloSite({ phone, nome, cpf }) {
       }
       if (r?.resourceName) {
         for (const c of await db.conversasPorTelefoneTodosCanais(phone)) {
-          if (c.business_number_id !== "instagram") await db.salvarGoogleContactResourceName(c.phone, c.business_number_id, r.resourceName).catch(() => {});
+          if (!ehInstagram(c.business_number_id)) await db.salvarGoogleContactResourceName(c.phone, c.business_number_id, r.resourceName).catch(() => {});
         }
       }
     }
@@ -6803,6 +6805,11 @@ async function processarEntry(entry) {
   }
 }
 
+// Instagram da Nexus (canal próprio, ver instagram-nexus.js).
+const igNexus = criarInstagramNexus({ db, montarFluxo: montarFluxoDinamico, avancar: avancarNoFluxoDinamico });
+const CANAIS_INSTAGRAM = ["instagram", igNexus.CANAL];
+const ehInstagram = (businessId) => CANAIS_INSTAGRAM.includes(businessId);
+
 // ─── PROCESSAR EVENTOS DO INSTAGRAM ──────────────────────────────────────────
 // DMs do Instagram são gravadas nas MESMAS tabelas conversations/messages do WhatsApp,
 // usando business_number_id fixo "instagram" — isso deixa reaproveitar todas as rotas do
@@ -6998,6 +7005,10 @@ async function handleInstagramMessaging(messaging) {
 
 async function processarEntryInstagram(entry) {
   for (const e of entry) {
+    if (String(e.id) === igNexus.CONTA) {
+      await igNexus.processar(e).catch((err) => console.error("Erro no Instagram da Nexus:", err.message));
+      continue;
+    }
     for (const change of e.changes || []) {
       if (change.field === "comments") {
         await handleInstagramComment(change.value || {});
@@ -7973,7 +7984,7 @@ const server = http.createServer(async (req, res) => {
         const tel = await db.siteChatTelefoneDe(painelSiteChatStatusMatch[1]);
         if (tel) {
           for (const c of await db.conversasPorTelefoneTodosCanais(tel)) {
-            if (c.business_number_id === "instagram") continue;
+            if (ehInstagram(c.business_number_id)) continue;
             if (status === "closed" && c.status !== "resolvido") await db.atualizarStatusConversa(c.phone, c.business_number_id, "resolvido");
             if (status === "open" && c.status === "resolvido") await db.atualizarStatusConversa(c.phone, c.business_number_id, "novo");
           }
@@ -8218,7 +8229,7 @@ const server = http.createServer(async (req, res) => {
       if (!nome) return send(res, 200, []);
       const listas = await Promise.all([
         ...PHONE_NUMBERS.map((n) => db.listConversations(n.id)),
-        db.listConversations("instagram"),
+        ...CANAIS_INSTAGRAM.map((id) => db.listConversations(id)),
       ]);
       const minhas = [];
       for (const c of listas.flat()) {
@@ -8235,7 +8246,7 @@ const server = http.createServer(async (req, res) => {
           phone: c.phone,
           name: c.name,
           business_number_id: c.business_number_id,
-          channel: c.business_number_id === "instagram" ? "instagram" : "whatsapp",
+          channel: ehInstagram(c.business_number_id) ? "instagram" : "whatsapp",
           last_message_at: c.last_message_at,
           last_body: c.last_body,
           pipeline_estagio: c.pipeline_estagio,
@@ -8266,11 +8277,11 @@ const server = http.createServer(async (req, res) => {
       if (!requireAuth(req, res)) return;
       const listas = await Promise.all([
         ...PHONE_NUMBERS.map((n) => db.listConversations(n.id)),
-        db.listConversations("instagram"),
+        ...CANAIS_INSTAGRAM.map((id) => db.listConversations(id)),
       ]);
       const conversas = listas.flat().map((c) => ({
         ...c,
-        channel: c.business_number_id === "instagram" ? "instagram" : "whatsapp",
+        channel: ehInstagram(c.business_number_id) ? "instagram" : "whatsapp",
       }));
       conversas.sort((a, b) => (b.last_message_at || 0) - (a.last_message_at || 0));
       return send(res, 200, conversas);
@@ -8505,7 +8516,7 @@ const server = http.createServer(async (req, res) => {
       if (!usuarioAtual) return;
       const businessId = decodeURIComponent(matchReply[1]);
       const phoneParam = decodeURIComponent(matchReply[2]);
-      const phone = businessId === "instagram" ? phoneParam : normalizarTelefoneBR(phoneParam);
+      const phone = ehInstagram(businessId) ? phoneParam : normalizarTelefoneBR(phoneParam);
       const body = await parseBody(req);
       const texto = (body.text || "").trim();
       const replyToWaId = typeof body.replyToWaId === "string" ? body.replyToWaId : null;
@@ -8513,17 +8524,25 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: "Mensagem vazia" });
       }
 
-      if (businessId === "instagram") {
+      if (ehInstagram(businessId)) {
         if (body.imagemBase64 || body.videoBase64 || body.audioBase64 || body.documentBase64) {
           return send(res, 400, { error: "Envio de mídia pelo Instagram ainda não é suportado — responda por texto." });
         }
-        let resultIg;
+        let idIg;
         try {
-          resultIg = await ig.sendDM(phone, texto);
+          idIg = businessId === igNexus.CANAL ? await igNexus.responderPeloPainel(phone, texto) : (await ig.sendDM(phone, texto)).message_id;
         } catch (err) {
           return send(res, 502, { error: `Falha ao enviar pelo Instagram: ${err.message}` });
         }
-        await logInstagramOutbound(phone, texto, resultIg.message_id);
+        if (businessId === igNexus.CANAL) {
+          // Atendente assumiu: o robô fica quieto por 24h, como no WhatsApp.
+          await db.pausarBot(phone, businessId, Date.now() + 24 * 60 * 60 * 1000);
+          const agora = Date.now();
+          await db.upsertConversation(phone, businessId, null, agora);
+          await db.insertMessage({ phone, business_number_id: businessId, direction: "out", type: "text", body: texto, status: "sent", wa_message_id: idIg, created_at: agora });
+        } else {
+          await logInstagramOutbound(phone, texto, idIg);
+        }
         return send(res, 200, { ok: true });
       }
 
@@ -8586,7 +8605,7 @@ const server = http.createServer(async (req, res) => {
       // Atendente humano assumiu — cancela lembrete automático pendente
       await db.setFluxoPasso(phone, businessId, null);
       // Atendente explicou que o FGTS já foi sacado/consultado (uma vez a cada 12 meses): marca a conversa.
-      if (businessId !== "instagram" && /j[aá] sacou|n[aã]o pode mais (fazer|sacar)|uma vez a cada 12 meses|1 vez a cada 12 meses/i.test(texto)) {
+      if (!ehInstagram(businessId) && /j[aá] sacou|n[aã]o pode mais (fazer|sacar)|uma vez a cada 12 meses|1 vez a cada 12 meses/i.test(texto)) {
         marcarFgtsConsultado(phone, businessId);
       }
       // Pausa o bot por 24h (a janela de atendimento); cada nova resposta do atendente renova.
@@ -8622,7 +8641,7 @@ const server = http.createServer(async (req, res) => {
       if (!requireAuth(req, res)) return;
       const businessId = decodeURIComponent(matchReabrirFluxo[1]);
       const phone = decodeURIComponent(matchReabrirFluxo[2]);
-      if (businessId === "instagram") return send(res, 400, { error: "Instagram não tem fluxo automático pra reabrir" });
+      if (ehInstagram(businessId)) return send(res, 400, { error: "Instagram não tem fluxo automático pra reabrir" });
       try {
         const body = await parseBody(req).catch(() => ({}));
         await db.pausarBot(phone, businessId, null);
@@ -8670,7 +8689,7 @@ const server = http.createServer(async (req, res) => {
         const telStatus = decodeURIComponent(matchStatus[2]);
         await db.atualizarStatusConversa(telStatus, decodeURIComponent(matchStatus[1]), body.status);
         // Mesmo cliente no site: finalizar/reabrir o WhatsApp faz o mesmo com o chat do site.
-        if ((body.status === "resolvido" || body.status === "novo") && decodeURIComponent(matchStatus[1]) !== "instagram") {
+        if ((body.status === "resolvido" || body.status === "novo") && !ehInstagram(decodeURIComponent(matchStatus[1]))) {
           try {
             for (const sc of await db.siteChatPorTelefone(telStatus)) {
               if (body.status === "resolvido" && sc.status === "open") await db.siteChatDefinirStatus(sc.id, "closed");
@@ -8912,7 +8931,7 @@ const server = http.createServer(async (req, res) => {
         porAtendente: mesclarListaPorChave("porAtendente", "atendente"),
         porCanal: porCanalLista.map((c) => ({
           id: c.id,
-          label: PHONE_NUMBERS.find((n) => n.id === c.id)?.label || (c.id === "instagram" ? "Instagram" : c.id),
+          label: PHONE_NUMBERS.find((n) => n.id === c.id)?.label || (c.id === "instagram" ? "Instagram" : c.id === igNexus.CANAL ? "Instagram Nexus" : c.id),
           totalConversas: c.dados.totalConversas || 0,
         })),
       };
@@ -9059,7 +9078,7 @@ const server = http.createServer(async (req, res) => {
       if (!requireAuth(req, res)) return;
       const listas = await Promise.all([
         ...PHONE_NUMBERS.map((n) => db.retornoListarPendentes(n.id)),
-        db.retornoListarPendentes("instagram"),
+        ...CANAIS_INSTAGRAM.map((id) => db.retornoListarPendentes(id)),
       ]);
       const retornos = listas.flat();
       const telefones = [...new Set(retornos.map((r) => r.business_id + "|" + r.phone))];
@@ -9077,7 +9096,7 @@ const server = http.createServer(async (req, res) => {
         retornos.map((r) => ({
           ...r,
           name: nomes[r.business_id + "|" + r.phone] || null,
-          channel: r.business_id === "instagram" ? "instagram" : "whatsapp",
+          channel: ehInstagram(r.business_id) ? "instagram" : "whatsapp",
         })),
       );
     }
@@ -9112,7 +9131,7 @@ const server = http.createServer(async (req, res) => {
       const emailFiltro = url.searchParams.get("email") || ""; // "com" | "sem" | ""
       const listas = await Promise.all([
         ...PHONE_NUMBERS.map((n) => db.listConversations(n.id)),
-        db.listConversations("instagram"),
+        ...CANAIS_INSTAGRAM.map((id) => db.listConversations(id)),
       ]);
       const contatos = [];
       for (const c of listas.flat()) {
@@ -9139,7 +9158,7 @@ const server = http.createServer(async (req, res) => {
           phone: c.phone,
           name: c.name,
           business_number_id: c.business_number_id,
-          channel: c.business_number_id === "instagram" ? "instagram" : "whatsapp",
+          channel: ehInstagram(c.business_number_id) ? "instagram" : "whatsapp",
           last_message_at: c.last_message_at,
           pipeline_estagio: c.pipeline_estagio,
           tags_json: c.tags_json || null,
