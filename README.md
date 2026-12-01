@@ -2054,3 +2054,7 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - Nó novo no motor: `tipo 'acao'`, `acao_tipo 'esperar'`, `acao_valor` = minutos. Fica na tabela `fluxo_agendado` (sobrevive a deploy). Não segue se o bot estiver pausado ou se a conversa tiver mudado de passo.
 - O botão de WhatsApp da página ainda aponta para o 3180-4984 (projeto nexus-site). Quem veio do 3150 e responder na página cai no outro número, e o convite do 3150 sai assim mesmo.
 - 01/12: **publicado** a pedido ("ative tudo"): conjunto `120251337803120006` ATIVO com as 10 artes e R$ 66,65 até 04/12 15h; conjunto antigo `120251319712720006` pausado.
+
+## Instagram @nexusssites: automações do Raio-X (01/12/2026)
+
+Feitas no Meta Business Suite (Caixa de Entrada → Automações), não no painel: resposta automática à primeira mensagem, "Comentar para enviar mensagem - Raio-X comentario" (raio-x, raio x, raiox, quero) e pergunta frequente "Quero o Raio-X" no Instagram. O texto tem o link de `/raio-x/` e o WhatsApp do 3150-0090. Business Suite não tem a espera de 7 minutos. O link da bio só muda pelo celular (ainda apontava para o 3180-4984).
