@@ -10803,6 +10803,20 @@ setInterval(async () => {
   }
 }, 20 * 1000);
 
+// Lembrete por e-mail para renovar a chave do Instagram da Nexus (ver instagram-nexus.js).
+let ultimoLembreteChaveNexus = null;
+setInterval(async () => {
+  const aviso = criarInstagramNexus.lembreteDaChave(process.env.INSTAGRAM_NEXUS_TOKEN_DATA);
+  if (!aviso || ultimoLembreteChaveNexus === aviso.dia) return;
+  try {
+    await enviarEmail({ to: process.env.NEXUS_AVISO_EMAIL || "salvador.felipee@gmail.com", subject: aviso.subject, html: aviso.html, fromNome: "Painel Nexus" });
+    ultimoLembreteChaveNexus = aviso.dia;
+    console.log(`Lembrete da chave do Instagram da Nexus enviado (dia ${aviso.dia})`);
+  } catch (err) {
+    console.error("Falha ao enviar lembrete da chave do Instagram da Nexus:", err.message);
+  }
+}, 10 * 60 * 1000);
+
 // ─── AGENDADOR DE CAMPANHA DE E-MAIL (Brevo) ────────────────────────────────
 // Mesmo desenho do broadcast de WhatsApp acima, só que pra emails_agendados. {{nome}} no
 // assunto/corpo do template é trocado pelo nome do destinatário (ou "Cliente" se não tiver).

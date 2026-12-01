@@ -6,6 +6,7 @@ import tkinter as tk
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 CONTA = "17841450714215905"  # @nexusssites
@@ -34,6 +35,8 @@ def salvar(token):
     if str(eu.get("user_id")) != CONTA:
         raise RuntimeError(f"Essa chave é de @{eu.get('username')}, não de @nexusssites.")
     chamar(SERVICO + "/env-vars/INSTAGRAM_NEXUS_ACCESS_TOKEN", render, "PUT", {"value": token})
+    hoje = date.today().isoformat()  # o painel lembra por e-mail no 50º dia
+    chamar(SERVICO + "/env-vars/INSTAGRAM_NEXUS_TOKEN_DATA", render, "PUT", {"value": hoje})
     chamar(IG + "me/subscribed_apps?" + urllib.parse.urlencode({"subscribed_fields": CAMPOS}), token, "POST")
     chamar(SERVICO + "/deploys", render, "POST", {})
 

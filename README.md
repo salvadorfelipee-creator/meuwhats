@@ -2065,5 +2065,6 @@ Feitas no Meta Business Suite (Caixa de Entrada → Automações), não no paine
 - Fluxo criado por `nexus-anuncios/fluxo-instagram.js` (cópia do fluxo 16, editável no painel): saudação, chamada com botão para o Raio-X, convite após 7 minutos; "Agendar" pergunta o período. Começa por direct novo, palavra "raio x"/"quero", menção ou resposta de story. Comentário com a palavra: uma mensagem privada com botão e resposta pública.
 - Curtida e novo seguidor: a Meta não permite enviar mensagem.
 - Variável no Render: `INSTAGRAM_NEXUS_ACCESS_TOKEN` (token "Login do Instagram", gerado no app da Meta; vale cerca de 60 dias e precisa ser renovado).
+- Renovar: gerar o token no app e colar em `nexus-anuncios/colar-token-instagram.pyw` (grava o token e `INSTAGRAM_NEXUS_TOKEN_DATA`). O painel manda e-mail nos dias 50, 55, 58 e 59, às 9h (destino `NEXUS_AVISO_EMAIL`, padrão salvador.felipee@gmail.com).
 - Depois de colocar o token: assinar o webhook (`messages,messaging_postbacks,comments,live_comments`), testar e desligar as 3 automações do Meta Business Suite para não responder duas vezes.
 - Pendência encontrada: o `INSTAGRAM_ACCESS_TOKEN` atual da FelizCred (usuário do sistema) não tem permissão de mensagens, então o direct da FelizCred não é lido nem respondido pelo painel.

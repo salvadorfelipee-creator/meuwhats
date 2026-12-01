@@ -9,6 +9,28 @@ const HOST = "https://graph.instagram.com/v21.0/";
 const REGEX_PALAVRA = /raio[\s-]*x|\bquero\b/i;
 const DIA = 24 * 3600 * 1000;
 
+// Lembrete de renovação: a chave vale 60 dias a partir de INSTAGRAM_NEXUS_TOKEN_DATA (AAAA-MM-DD, gravada pela janelinha).
+// Avisa nos dias 50, 55, 58 e 59, às 9h de Brasília. Devolve null fora desses momentos.
+function lembreteDaChave(data, agora = Date.now()) {
+  const brt = new Date(agora - 3 * 3600 * 1000);
+  const geradaEm = Date.parse(`${data}T00:00:00Z`);
+  if (!geradaEm || brt.getUTCHours() !== 9) return null;
+  const dia = Math.floor((brt.getTime() - geradaEm) / DIA);
+  if (![50, 55, 58, 59].includes(dia)) return null;
+  const vence = new Date(geradaEm + 60 * DIA).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+  return {
+    dia,
+    subject: `Nexus: renovar a chave do Instagram até ${vence}`,
+    html: `<p>A chave do Instagram @nexusssites vence em <b>${vence}</b> (faltam ${60 - dia} dias). Depois disso o painel para de receber e responder.</p>
+<p><b>Como renovar:</b></p>
+<ol>
+<li>Abra developers.facebook.com/apps → FELIZCRED → Casos de uso → Instagram → "Configuração da API com login do Instagram" → "Gerar tokens de acesso".</li>
+<li>Na linha nexusssites, clique em "Gerar token" e copie.</li>
+<li>No computador, abra o arquivo colar-token-instagram.pyw (pasta meuwhatsapp/nexus-anuncios), clique em Colar e em Salvar.</li>
+</ol>`,
+  };
+}
+
 module.exports = function criar({ db, montarFluxo, avancar }) {
   async function api(caminho, corpo) {
     const token = process.env.INSTAGRAM_NEXUS_ACCESS_TOKEN;
@@ -174,3 +196,4 @@ module.exports = function criar({ db, montarFluxo, avancar }) {
 
   return { CANAL, CONTA, processar, enviarDoFluxo, responderPeloPainel };
 };
+module.exports.lembreteDaChave = lembreteDaChave;
