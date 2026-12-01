@@ -2046,3 +2046,4 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - Perfil (descrição, categoria, site, Instagram): `nexus-anuncios/preencher-perfil-numero-novo.js`.
 - Registrado em 01/12/2026 (status `CONNECTED`) pela janela `nexus-anuncios/registrar-numero-janela.pyw`, com o PIN digitado pelo usuário. Foto e recado aplicados depois do registro.
 - O formulário do Raio-X do site (`raio-x.js`), o site e os anúncios continuam no 3180-4984.
+- Anúncios (01/12): conjunto `120251337803120006` "SC | Raio-X | WhatsApp 3150-0090 | até sex 04/12 15h", artes 10/01/02, **PAUSADO** (`nexus-anuncios/anuncios-numero-novo.js`). Ao publicar, pausar o conjunto antigo `120251319712720006` (a verba do novo é o saldo dele) e reajustar `lifetime_budget` ao saldo do momento.
