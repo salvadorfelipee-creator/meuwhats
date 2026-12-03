@@ -16,3 +16,29 @@ test("resposta de pessoa não é tratada como automática", () => {
   assert.equal(ehSaudacaoAutomatica(""), false);
   assert.equal(ehSaudacaoAutomatica(null), false);
 });
+
+const { ehPerguntaTudoBem, respostaCumprimento } = require("../saudacao-automatica");
+
+test("pergunta 'tudo bem?' é reconhecida; resposta de interesse ou texto comprido não", () => {
+  for (const t of ["Bom dia Felipe, tudo bem e você?", "Oi, tudo bem?", "tudo bem?", "Td bem?", "Olá! Como vai?", "Boa tarde, tudo bom?", "Oii tudo certo?"]) {
+    assert.equal(ehPerguntaTudoBem(t), true, t);
+  }
+  for (const t of ["Quem é?", "Pode falar", "Não tenho interesse", "Oi", "Bom dia", "Tudo sim!!", "Oi, tudo bem? Quero saber o valor do trabalho de vocês e como funciona o contrato, pode me mandar os detalhes por aqui?"]) {
+    assert.equal(ehPerguntaTudoBem(t), false, t);
+  }
+});
+
+test("resposta do cumprimento usa a clínica e a cidade; sem dados cai em texto genérico", () => {
+  assert.equal(
+    respostaCumprimento({ clinica: "Studio Tai Matte", cidade: "Chapecó" }),
+    "Tudo ótimo, obrigado! Aqui é o Felipe, da Nexus. Estamos conversando com algumas clínicas de Chapecó e achei que Studio Tai Matte pode se interessar. Posso te explicar rapidinho?",
+  );
+  assert.equal(
+    respostaCumprimento({ clinica: "Dra. Yasmin Rovaris - Clínica Estética - Harmonização facial - Preenchimento labial - Limpeza de pele Chapecó", cidade: "Chapecó" }),
+    "Tudo ótimo, obrigado! Aqui é o Felipe, da Nexus. Estamos conversando com algumas clínicas de Chapecó e achei que Dra. Yasmin Rovaris pode se interessar. Posso te explicar rapidinho?",
+  );
+  assert.equal(
+    respostaCumprimento({}),
+    "Tudo ótimo, obrigado! Aqui é o Felipe, da Nexus. Estamos conversando com algumas clínicas da região e achei que a sua clínica pode se interessar. Posso te explicar rapidinho?",
+  );
+});

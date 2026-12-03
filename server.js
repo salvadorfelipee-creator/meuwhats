@@ -10,7 +10,7 @@ const ffmpegPath = require("ffmpeg-static");
 
 const db = require("./db");
 const raioX = require("./raio-x");
-const { ehSaudacaoAutomatica } = require("./saudacao-automatica");
+const { ehSaudacaoAutomatica, ehPerguntaTudoBem, respostaCumprimento } = require("./saudacao-automatica");
 const wa = require("./whatsapp");
 const ig = require("./instagram");
 const criarInstagramNexus = require("./instagram-nexus");
@@ -6490,6 +6490,31 @@ async function processarEntry(entry) {
               await db.adicionarTagConversaSeAusente(businessNumberId, de, tagId, "automatico");
             } catch (err) {
               console.error("Erro ao etiquetar resposta automática da clínica:", err.message);
+            }
+            mensagemJaTratada = true;
+          } else if (
+            raioX.NUMEROS_NEXUS.includes(businessNumberId) &&
+            String(conversaAnterior?.fluxo_passo || "").startsWith("aguardando_fluxo_") &&
+            ehPerguntaTudoBem(corpo)
+          ) {
+            // A clínica respondeu o modelo só perguntando "tudo bem?": o Felipe responde com o nome dela (campos Clínica e
+            // Cidade, preenchidos no agendamento) e a conversa segue com a equipe. O passo muda já, para o fluxo e os
+            // lembretes não entrarem no meio; o envio sai de 45 a 90 s depois (não parece robô) e então pausa o robô.
+            try {
+              const campos = await db.conversationCamposObter(businessNumberId, de);
+              const valor = (n) => campos.find((c) => c.nome === n)?.valor;
+              const textoCumprimento = respostaCumprimento({ clinica: valor("Clínica"), cidade: valor("Cidade") });
+              await db.setFluxoPasso(de, businessNumberId, raioX.PASSO);
+              setTimeout(async () => {
+                try {
+                  await enviarRespostaAutomatica(businessNumberId, de, textoCumprimento);
+                  await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
+                } catch (err) {
+                  console.error("Erro ao responder o cumprimento da clínica:", err.message);
+                }
+              }, 45_000 + Math.floor(Math.random() * 45_000));
+            } catch (err) {
+              console.error("Erro ao preparar resposta do cumprimento:", err.message);
             }
             mensagemJaTratada = true;
           } else if (await raioX.tratarMensagem(db, { de, businessNumberId, corpo, quando, enviar: (texto) => enviarRespostaAutomatica(businessNumberId, de, texto) })) {
