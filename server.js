@@ -10,6 +10,7 @@ const ffmpegPath = require("ffmpeg-static");
 
 const db = require("./db");
 const raioX = require("./raio-x");
+const { ehSaudacaoAutomatica } = require("./saudacao-automatica");
 const wa = require("./whatsapp");
 const ig = require("./instagram");
 const criarInstagramNexus = require("./instagram-nexus");
@@ -6477,6 +6478,20 @@ async function processarEntry(entry) {
             } catch (err) {
               console.error("Erro ao registrar saída de mensagens:", err.message);
             }
+          } else if (
+            raioX.NUMEROS_NEXUS.includes(businessNumberId) &&
+            String(conversaAnterior?.fluxo_passo || "").startsWith("aguardando_fluxo_") &&
+            ehSaudacaoAutomatica(corpo)
+          ) {
+            // Boas-vindas/ausência que o WhatsApp Business da clínica manda sozinho ao receber o modelo: não é resposta de
+            // pessoa. Fica guardada na conversa, sem resposta, e o contato continua esperando o fluxo para a 1ª resposta real.
+            try {
+              const tagId = await db.tagEncontrarOuCriar(businessNumberId, "Resposta automática", "#6B7280");
+              await db.adicionarTagConversaSeAusente(businessNumberId, de, tagId, "automatico");
+            } catch (err) {
+              console.error("Erro ao etiquetar resposta automática da clínica:", err.message);
+            }
+            mensagemJaTratada = true;
           } else if (await raioX.tratarMensagem(db, { de, businessNumberId, corpo, quando, enviar: (texto) => enviarRespostaAutomatica(businessNumberId, de, texto) })) {
             // Veio do Raio-X: só a resposta automática (e a nota amarela, se veio com código); daí em diante a equipe assume.
             mensagemJaTratada = true;

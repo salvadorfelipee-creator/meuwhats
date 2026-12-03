@@ -198,4 +198,4 @@ async function registrarClique(db, token) {
   return linha.destino;
 }
 
-module.exports = { ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem, jaPediu, linkRastreado, registrarClique };
+module.exports = { NUMEROS_NEXUS, ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem, jaPediu, linkRastreado, registrarClique };
