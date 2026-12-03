@@ -6847,7 +6847,23 @@ async function processarEntry(entry) {
 }
 
 // Instagram da Nexus (canal próprio, ver instagram-nexus.js).
-const igNexus = criarInstagramNexus({ db, montarFluxo: montarFluxoDinamico, avancar: avancarNoFluxoDinamico });
+// Anexo do direct do Instagram: baixa do link da Meta (que expira) e guarda no R2, igual à mídia do WhatsApp.
+// Mesmo limite de tamanho do WhatsApp: cada MB passa pelo Render e conta na banda.
+async function guardarMidiaInstagram(idExterno, url, extPadrao) {
+  const resposta = await fetch(url);
+  if (!resposta.ok) throw new Error(`download do anexo falhou (${resposta.status})`);
+  const tamanho = Number(resposta.headers.get("content-length") || 0);
+  if (tamanho > MIDIA_CLIENTE_MAX_BYTES) throw new Error(`mídia grande demais (${Math.round(tamanho / 1048576)} MB)`);
+  const buffer = Buffer.from(await resposta.arrayBuffer());
+  if (buffer.length > MIDIA_CLIENTE_MAX_BYTES) throw new Error(`mídia grande demais (${Math.round(buffer.length / 1048576)} MB)`);
+  const mime = (resposta.headers.get("content-type") || "").split(";")[0].trim();
+  const ext = EXT_BY_MIME[mime] || (mime === "image/gif" ? "gif" : extPadrao);
+  const filename = safeFilename(`ig_${idExterno}`, ext);
+  await r2.enviarVideo(`clientes/${filename}`, buffer, mime || MIME_BY_EXT[ext] || "application/octet-stream");
+  return { media_path: `/media/${filename}`, media_mime: mime || MIME_BY_EXT[ext] || null };
+}
+
+const igNexus = criarInstagramNexus({ db, montarFluxo: montarFluxoDinamico, avancar: avancarNoFluxoDinamico, guardarMidia: guardarMidiaInstagram });
 const CANAIS_INSTAGRAM = ["instagram", igNexus.CANAL];
 const ehInstagram = (businessId) => CANAIS_INSTAGRAM.includes(businessId);
 

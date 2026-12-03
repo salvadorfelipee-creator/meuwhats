@@ -31,7 +31,20 @@ function lembreteDaChave(data, agora = Date.now()) {
   };
 }
 
-module.exports = function criar({ db, montarFluxo, avancar }) {
+// Tipo de anexo do Instagram -> tipo do painel e extensão se a Meta não disser o formato.
+const TIPOS_MIDIA = {
+  image: ["image", "jpg"],
+  animated_image: ["image", "gif"],
+  video: ["video", "mp4"],
+  ig_reel: ["video", "mp4"],
+  reel: ["video", "mp4"],
+  audio: ["audio", "m4a"],
+  file: ["document", "pdf"],
+  share: ["image", "jpg"],
+  ig_post: ["image", "jpg"],
+};
+
+module.exports = function criar({ db, montarFluxo, avancar, guardarMidia }) {
   async function api(caminho, corpo) {
     const token = process.env.INSTAGRAM_NEXUS_ACCESS_TOKEN;
     if (!token) throw new Error("INSTAGRAM_NEXUS_ACCESS_TOKEN não configurado");
@@ -57,6 +70,27 @@ module.exports = function criar({ db, montarFluxo, avancar }) {
       wa_message_id: idExterno || null,
       created_at: quando,
     });
+  }
+
+  // Foto, vídeo, áudio, arquivo ou post/reel compartilhado: guarda no R2 para aparecer no painel.
+  // Se não der para guardar, fica o link (vale alguns dias) para ninguém perder o anexo.
+  async function registrarMidias(phone, midias, idExterno, prefixo) {
+    const quando = Date.now();
+    await db.upsertConversation(phone, CANAL, null, quando);
+    for (const [i, a] of midias.entries()) {
+      const [tipo, extPadrao] = TIPOS_MIDIA[a.type];
+      const id = i === 0 ? idExterno : `${idExterno}_${i}`;
+      const legenda = a.payload.title ? `${prefixo}${a.payload.title}` : prefixo.trim() || null;
+      const base = { phone, business_number_id: CANAL, direction: "in", status: "received", wa_message_id: id || null, created_at: quando };
+      try {
+        if (!guardarMidia) throw new Error("sem armazenamento de mídia");
+        const salvo = await guardarMidia(id || `${phone}_${quando}_${i}`, a.payload.url, extPadrao);
+        await db.insertMessage({ ...base, type: tipo, body: legenda, ...salvo });
+      } catch (err) {
+        console.error("Instagram Nexus, anexo não guardado:", err.message);
+        await db.insertMessage({ ...base, type: "text", body: `${legenda ? legenda + "\n" : ""}[anexo: ${a.type}] ${a.payload.url}` });
+      }
+    }
   }
 
   // Até 3 botões (limite do Instagram). Se o botão for recusado, vai em texto: a pessoa não pode ficar sem resposta.
@@ -125,7 +159,9 @@ module.exports = function criar({ db, montarFluxo, avancar }) {
 
     const antes = await db.getConversation(de, CANAL);
     const ultimas = await db.ultimasMensagens(de, CANAL, 20);
-    await registrar(de, "in", corpo, idExterno);
+    const midias = mencao ? [] : (msg?.attachments || []).filter((a) => TIPOS_MIDIA[a.type] && a.payload?.url);
+    if (midias.length) await registrarMidias(de, midias, idExterno, respostaStory ? "[resposta ao story] " : "");
+    else await registrar(de, "in", corpo, idExterno);
     await nomear(de);
     if (await db.botEstaPausado(de, CANAL)) return;
 
