@@ -73,3 +73,33 @@ test("nota funciona sem os campos de perfil", () => {
     assert.match(nota, /Prometido: chamada de vídeo gratuita de 20 a 30 minutos\./);
   }
 });
+
+test("rastreio: só o link da página do Raio-X vira link rastreado", async () => {
+  const criados = [];
+  const db = { rastreioCriar: async (phone, n, url) => { criados.push([phone, n, url]); return "tok123"; } };
+  const base = "https://meuwhats.onrender.com";
+  const pagina = "https://nexussite-br.vercel.app/raio-x/";
+  assert.equal(await raioX.linkRastreado(db, { phone: "55479", businessNumberId: N3150, url: pagina, base }), `${base}/r/tok123`);
+  assert.deepEqual(criados, [["55479", N3150, pagina]]);
+  const presente = "https://nexussite-br.vercel.app/raio-x/mensagens-completas-7kq2mx/";
+  assert.equal(await raioX.linkRastreado(db, { phone: "55479", businessNumberId: N3150, url: presente, base }), presente);
+  assert.equal(await raioX.linkRastreado(db, { phone: "55479", businessNumberId: N3150, url: "https://outro.com/raio-x/", base }), "https://outro.com/raio-x/");
+  const quebrado = { rastreioCriar: async () => { throw new Error("banco fora"); } };
+  assert.equal(await raioX.linkRastreado(quebrado, { phone: "1", businessNumberId: N3150, url: pagina, base }), pagina);
+});
+
+test("rastreio: clique etiqueta a conversa, registra só o primeiro na linha do tempo e devolve o destino", async () => {
+  const feito = { tags: [], atividades: [] };
+  const linhas = { tok1: { phone: "55479", business_id: N3150, destino: "https://nexussite-br.vercel.app/raio-x/", primeiro: true } };
+  const db = {
+    rastreioClicar: async (t) => { const l = linhas[t]; if (l) linhas[t] = { ...l, primeiro: false }; return l || null; },
+    tagEncontrarOuCriar: async (_n, nome) => nome,
+    adicionarTagConversaSeAusente: async (n, phone, nome) => { feito.tags.push([n, phone, nome]); },
+    atividadeRegistrar: async (a) => { feito.atividades.push(a); },
+  };
+  assert.equal(await raioX.registrarClique(db, "tok1"), "https://nexussite-br.vercel.app/raio-x/");
+  assert.equal(await raioX.registrarClique(db, "tok1"), "https://nexussite-br.vercel.app/raio-x/");
+  assert.deepEqual(feito.tags[0], [N3150, "55479", "Abriu o Raio-X"]);
+  assert.equal(feito.atividades.length, 1);
+  assert.equal(await raioX.registrarClique(db, "inexistente"), null);
+});

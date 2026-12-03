@@ -155,4 +155,47 @@ async function jaPediu(db, phone, businessNumberId) {
   return false;
 }
 
-module.exports = { ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem, jaPediu };
+const ETIQUETA_CLIQUE = "Abriu o Raio-X";
+
+/** Só a página do Raio-X é rastreada (o link das 50 mensagens, o presente, segue direto). */
+function destinoRastreavel(url) {
+  try {
+    const u = new URL(url);
+    return u.origin === ORIGEM && u.pathname === "/raio-x/";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * O WhatsApp não avisa quando alguém toca num botão de link. Por isso o botão abre um link nosso (/r/<token>), que
+ * registra o clique e manda a pessoa para a página. Sem dado pessoal no endereço: o token só aponta para a conversa
+ * dentro do banco. Se algo falhar, devolve o link original (a pessoa nunca fica sem o botão).
+ */
+async function linkRastreado(db, { phone, businessNumberId, url, base }) {
+  if (!destinoRastreavel(url)) return url;
+  try {
+    return `${base}/r/${await db.rastreioCriar(phone, businessNumberId, url)}`;
+  } catch (err) {
+    console.error("Erro ao criar link rastreado:", err.message);
+    return url;
+  }
+}
+
+/** Registra o clique (etiqueta + linha do tempo no primeiro) e devolve para onde redirecionar; null se o link não existe. */
+async function registrarClique(db, token) {
+  const linha = await db.rastreioClicar(token);
+  if (!linha) return null;
+  try {
+    const tagId = await db.tagEncontrarOuCriar(linha.business_id, ETIQUETA_CLIQUE, "#7C3AED");
+    await db.adicionarTagConversaSeAusente(linha.business_id, linha.phone, tagId, "automatico");
+    if (linha.primeiro) {
+      await db.atividadeRegistrar({ businessId: linha.business_id, phone: linha.phone, tipo: "raiox_clique", descricao: "Abriu a página do Raio-X pelo botão", origem: "automatico" });
+    }
+  } catch (err) {
+    console.error("Erro ao registrar clique do Raio-X:", err.message);
+  }
+  return linha.destino;
+}
+
+module.exports = { ORIGEM, PASSO, saudacao, permitir, lerCorpo, limpar, formatarNota, tratarMensagem, jaPediu, linkRastreado, registrarClique };

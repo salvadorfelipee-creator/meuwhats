@@ -5591,7 +5591,7 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
       await enviarImagemDoFluxo(businessNumberId, de, no.acao_valor, no.texto);
     } else if (no.acao_tipo === "link") {
       const [buttonText, url] = String(no.acao_valor || "").split("|");
-      await enviarRespostaAutomatica(businessNumberId, de, no.texto, undefined, undefined, { buttonText, url });
+      await enviarRespostaAutomatica(businessNumberId, de, no.texto, undefined, undefined, { buttonText, url: await raioX.linkRastreado(db, { phone: de, businessNumberId, url, base: PUBLIC_URL }) });
     } else {
       await enviarRespostaAutomatica(businessNumberId, de, no.texto);
     }
@@ -7227,6 +7227,19 @@ const server = http.createServer(async (req, res) => {
       const body = await parseBody(req);
       await processarUpdateTelegram(body);
       return send(res, 200, "OK");
+    }
+
+    // Botão "Responder o Raio-X" do fluxo: registra o clique e leva para a página (ver raio-x.js, linkRastreado).
+    if ((req.method === "GET" || req.method === "HEAD") && /^\/r\/[A-Za-z0-9_-]{6,32}$/.test(path_)) {
+      let destino = null;
+      try {
+        // HEAD (pré-visualização de link) não conta como clique.
+        destino = req.method === "GET" ? await raioX.registrarClique(db, path_.slice(3)) : null;
+      } catch (err) {
+        console.error("Erro no clique rastreado:", err.message);
+      }
+      res.writeHead(302, { Location: destino || `${raioX.ORIGEM}/raio-x/`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+      return res.end();
     }
 
     // Raio-X do site da Nexus (sendBeacon, corpo text/plain). Só aceita a origem do site; ver raio-x.js.

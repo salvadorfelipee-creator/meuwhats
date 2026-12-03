@@ -545,6 +545,17 @@ const ready = (async () => {
     created_at INTEGER NOT NULL
   )`);
 
+  // Links rastreados dos botões do fluxo (ver raio-x.js, linkRastreado): um token por envio, guarda o primeiro clique.
+  await client.execute(`CREATE TABLE IF NOT EXISTS link_rastreio (
+    token TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    destino TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    clicado_em INTEGER,
+    cliques INTEGER NOT NULL DEFAULT 0
+  )`);
+
   await client.execute(`CREATE TABLE IF NOT EXISTS conversation_notas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     business_id TEXT NOT NULL,
@@ -2036,6 +2047,33 @@ async function raioXSalvar(dados) {
     sql: `INSERT OR REPLACE INTO raiox_respostas (codigo, dados, created_at) VALUES (?, ?, ?)`,
     args: [dados.codigo, JSON.stringify(dados), Date.now()],
   });
+}
+
+const RASTREIO_GUARDAR_MS = 60 * 24 * 60 * 60 * 1000;
+let rastreioFaxinaEm = 0;
+
+async function rastreioCriar(phone, businessId, destino) {
+  await ready;
+  if (Date.now() - rastreioFaxinaEm > 24 * 60 * 60 * 1000) {
+    rastreioFaxinaEm = Date.now();
+    await client.execute({ sql: `DELETE FROM link_rastreio WHERE created_at < ?`, args: [Date.now() - RASTREIO_GUARDAR_MS] });
+  }
+  const token = require("crypto").randomBytes(9).toString("base64url");
+  await client.execute({
+    sql: `INSERT INTO link_rastreio (token, business_id, phone, destino, created_at) VALUES (?, ?, ?, ?, ?)`,
+    args: [token, businessId, phone, destino, Date.now()],
+  });
+  return token;
+}
+
+/** Conta o clique e devolve a linha (com `primeiro` = era o primeiro clique); null se o token não existe. */
+async function rastreioClicar(token) {
+  await ready;
+  const r = await client.execute({ sql: `SELECT business_id, phone, destino, cliques FROM link_rastreio WHERE token = ?`, args: [token] });
+  const linha = r.rows[0];
+  if (!linha) return null;
+  await client.execute({ sql: `UPDATE link_rastreio SET cliques = cliques + 1, clicado_em = COALESCE(clicado_em, ?) WHERE token = ?`, args: [Date.now(), token] });
+  return { business_id: linha.business_id, phone: linha.phone, destino: linha.destino, primeiro: Number(linha.cliques) === 0 };
 }
 
 async function raioXObter(codigo) {
@@ -4758,6 +4796,8 @@ module.exports = {
   tagEncontrarOuCriar,
   raioXSalvar,
   raioXObter,
+  rastreioCriar,
+  rastreioClicar,
   tagDaConversaDesde,
   campoPersonalizadoEncontrarOuCriar,
   renomearConversa,
