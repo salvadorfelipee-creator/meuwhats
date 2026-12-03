@@ -46,4 +46,20 @@ function respostaCumprimento({ clinica, cidade } = {}) {
   return `Tudo ótimo, obrigado! Aqui é o Felipe, da Nexus. Estamos conversando com algumas clínicas ${onde} e achei que ${nomeCurto(clinica)} pode se interessar. Posso te explicar rapidinho?`;
 }
 
-module.exports = { ehSaudacaoAutomatica, ehPerguntaTudoBem, respostaCumprimento };
+/**
+ * Depois da saudação automática da clínica, ninguém de lá respondeu ainda: o Felipe se apresenta em mensagens curtas, no
+ * jeito dele de escrever (minúsculas, sem textão), e já pergunta quem cuida do marketing para marcar a conversa.
+ * Texto pedido em 03/12/2026. Sem nome da clínica: o nome do Google costuma ser de doutor(a), e o artigo erraria.
+ */
+function introducaoAposAutomatica({ cidade } = {}, agora = new Date()) {
+  const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(agora));
+  const periodo = h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite";
+  const onde = String(cidade || "").trim() ? `de ${String(cidade).trim()}` : "da região";
+  return [
+    `Olá, ${periodo}! meu nome é Felipe, sou da Nexus`,
+    `estamos conversando com algumas clínicas ${onde}, acredito que nosso trabalho seria bem interessante pra vocês`,
+    "quem cuida da parte de marketing aí? queria marcar uma conversa rapidinha de 20 min essa semana",
+  ];
+}
+
+module.exports = { ehSaudacaoAutomatica, ehPerguntaTudoBem, respostaCumprimento, introducaoAposAutomatica };

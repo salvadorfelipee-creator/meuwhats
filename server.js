@@ -10,7 +10,7 @@ const ffmpegPath = require("ffmpeg-static");
 
 const db = require("./db");
 const raioX = require("./raio-x");
-const { ehSaudacaoAutomatica, ehPerguntaTudoBem, respostaCumprimento } = require("./saudacao-automatica");
+const { ehSaudacaoAutomatica, ehPerguntaTudoBem, respostaCumprimento, introducaoAposAutomatica } = require("./saudacao-automatica");
 const wa = require("./whatsapp");
 const ig = require("./instagram");
 const criarInstagramNexus = require("./instagram-nexus");
@@ -6500,12 +6500,27 @@ async function processarEntry(entry) {
             ehSaudacaoAutomatica(corpo)
           ) {
             // Boas-vindas/ausência que o WhatsApp Business da clínica manda sozinho ao receber o modelo: não é resposta de
-            // pessoa. Fica guardada na conversa, sem resposta, e o contato continua esperando o fluxo para a 1ª resposta real.
+            // pessoa, então não abre o fluxo dos botões. Em vez disso o Felipe se apresenta em 3 mensagens curtas (1 a 2 min
+            // depois, com intervalo entre elas) e a conversa segue com a equipe: passo muda já e o robô pausa 24 h.
             try {
               const tagId = await db.tagEncontrarOuCriar(businessNumberId, "Resposta automática", "#6B7280");
               await db.adicionarTagConversaSeAusente(businessNumberId, de, tagId, "automatico");
+              const campos = await db.conversationCamposObter(businessNumberId, de);
+              const mensagens = introducaoAposAutomatica({ cidade: campos.find((c) => c.nome === "Cidade")?.valor });
+              await db.setFluxoPasso(de, businessNumberId, raioX.PASSO);
+              setTimeout(async () => {
+                try {
+                  for (const [i, texto] of mensagens.entries()) {
+                    if (i) await new Promise((r) => setTimeout(r, 4_000 + Math.floor(Math.random() * 5_000)));
+                    await enviarRespostaAutomatica(businessNumberId, de, texto);
+                  }
+                  await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
+                } catch (err) {
+                  console.error("Erro ao apresentar após saudação automática:", err.message);
+                }
+              }, 60_000 + Math.floor(Math.random() * 60_000));
             } catch (err) {
-              console.error("Erro ao etiquetar resposta automática da clínica:", err.message);
+              console.error("Erro ao tratar resposta automática da clínica:", err.message);
             }
             mensagemJaTratada = true;
           } else if (

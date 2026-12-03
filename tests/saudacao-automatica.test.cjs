@@ -28,6 +28,17 @@ test("pergunta 'tudo bem?' é reconhecida; resposta de interesse ou texto compri
   }
 });
 
+test("apresentação após saudação automática: curta, período do dia e cidade", () => {
+  const { introducaoAposAutomatica } = require("../saudacao-automatica");
+  const tarde = introducaoAposAutomatica({ cidade: "Florianópolis" }, new Date("2026-12-03T16:30:00-03:00"));
+  assert.equal(tarde.length, 3);
+  assert.equal(tarde[0], "Olá, boa tarde! meu nome é Felipe, sou da Nexus");
+  assert.match(tarde[1], /clínicas de Florianópolis/);
+  assert.ok(tarde.every((m) => m.length <= 120));
+  assert.match(introducaoAposAutomatica({}, new Date("2026-12-03T09:00:00-03:00"))[0], /bom dia/);
+  assert.match(introducaoAposAutomatica({}, new Date("2026-12-03T19:00:00-03:00"))[1], /clínicas da região/);
+});
+
 test("resposta do cumprimento usa a clínica e a cidade; sem dados cai em texto genérico", () => {
   assert.equal(
     respostaCumprimento({ clinica: "Studio Tai Matte", cidade: "Chapecó" }),
