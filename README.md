@@ -2052,6 +2052,7 @@ Limites da rota pública: 6 KB, 5 envios por minuto por IP e 100 por hora no tot
 - "Quero o Raio-X" (fluxos 12 e 16): saudação curta → chamada com botão para `/raio-x/` → 7 min → convite com [Agendar | No momento não]. A foto de prova saiu desse fluxo (o disparo, 11/15, não mudou). Script: `nexus-anuncios/fluxo-anuncio-pagina.js`.
 - Nó novo no motor: `tipo 'acao'`, `acao_tipo 'esperar'`, `acao_valor` = minutos. Fica na tabela `fluxo_agendado` (sobrevive a deploy). Não segue se o bot estiver pausado ou se a conversa tiver mudado de passo.
 - 01/12: o botão de WhatsApp da página passou a abrir o 3150-0090.
+- 03/12: **rastreio do clique** em "Responder o Raio-X". O botão abre `/r/<token>` (tabela `link_rastreio`, 60 dias), que registra o clique, põe a etiqueta "Abriu o Raio-X", grava uma linha na linha do tempo (só no primeiro clique) e redireciona para a página. Só vale para o link exato `/raio-x/`; vale para quem recebe o fluxo daqui para frente. O WhatsApp não informa clique em botão de link, e o que a pessoa faz dentro da página só chega ao painel no fim, pelo código. Código em `raio-x.js` (`linkRastreado`, `registrarClique`).
 - 01/12: **publicado** a pedido ("ative tudo"): conjunto `120251337803120006` ATIVO com as 10 artes e R$ 66,65 até 04/12 15h; conjunto antigo `120251319712720006` pausado.
 
 ## Instagram @nexusssites: automações do Raio-X (01/12/2026)
