@@ -5670,6 +5670,22 @@ async function registrarAvisoLeadQualificado(de, businessNumberId) {
   console.log(texto);
 }
 
+// Fluxos de prospecção da Nexus (disparo de modelo): 15 no 3150, 11 no 3180. O "tudo bem?" da clínica recebe a resposta
+// do Felipe tanto antes do fluxo abrir (aguardando_fluxo_N) quanto depois, se a pessoa responder a mensagem dos botões
+// com texto em vez de tocar num botão (03/12/2026: "Tudo certo, e com você?" levou o genérico "Já te respondo").
+const FLUXOS_PROSPECCAO_NEXUS = [11, 15];
+async function emProspeccaoNexus(passo) {
+  const p = String(passo || "");
+  if (p.startsWith("aguardando_fluxo_")) return true;
+  if (!p.startsWith("fluxo_dinamico_")) return false;
+  try {
+    const no = await db.fluxoNoObter(Number(p.slice("fluxo_dinamico_".length)));
+    return FLUXOS_PROSPECCAO_NEXUS.includes(Number(no?.fluxo_id));
+  } catch {
+    return false;
+  }
+}
+
 // Texto livre num nó marcado com acao_tipo 'chamar_humano' (dúvida, preço etc.): avisa a pessoa, pausa o robô nessa
 // conversa por 24h, grava nota e leva pra atendimento. Devolve true se tratou.
 async function chamarHumanoPorTextoLivre(de, businessNumberId, passoAtual, corpo) {
@@ -6494,8 +6510,8 @@ async function processarEntry(entry) {
             mensagemJaTratada = true;
           } else if (
             raioX.NUMEROS_NEXUS.includes(businessNumberId) &&
-            String(conversaAnterior?.fluxo_passo || "").startsWith("aguardando_fluxo_") &&
-            ehPerguntaTudoBem(corpo)
+            ehPerguntaTudoBem(corpo) &&
+            (await emProspeccaoNexus(conversaAnterior?.fluxo_passo))
           ) {
             // A clínica respondeu o modelo só perguntando "tudo bem?": o Felipe responde com o nome dela (campos Clínica e
             // Cidade, preenchidos no agendamento) e a conversa segue com a equipe. O passo muda já, para o fluxo e os
