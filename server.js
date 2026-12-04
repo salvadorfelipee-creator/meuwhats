@@ -1,6 +1,7 @@
 const http = require("http");
 const https = require("https");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -1606,13 +1607,33 @@ function decodificarVideoBase64(dataUrl) {
   return { buffer: Buffer.from(match[2], "base64"), contentType: match[1], nomeArquivo: `video.${ext}` };
 }
 
+// Economia de banda (dez/2026): o painel aberto repete as mesmas consultas a cada 5 s (caixa de entrada 172 KB +
+// lista do chat do site 431 KB = ~400 MB/h). Por isso as respostas JSON de GET levam ETag — se nada mudou, o
+// navegador revalida e recebe 304 sem corpo — e as demais saem com gzip quando o cliente aceita.
 function send(res, status, body, headers = {}) {
   if (Buffer.isBuffer(body)) {
     res.writeHead(status, headers);
     return res.end(body);
   }
   const payload = typeof body === "string" ? body : JSON.stringify(body);
-  res.writeHead(status, { "Content-Type": "application/json", ...headers });
+  const req = res.req;
+  const extra = {};
+  if (req && req.method === "GET" && status === 200 && payload.length > 512) {
+    const etag = `"${crypto.createHash("sha1").update(payload).digest("base64url")}"`;
+    extra.ETag = etag;
+    extra["Cache-Control"] = headers["Cache-Control"] || "no-cache";
+    const inm = String(req.headers["if-none-match"] || "");
+    if (inm && inm.split(",").some((t) => t.trim().replace(/^W\//, "") === etag)) {
+      res.writeHead(304, { ...headers, ...extra });
+      return res.end();
+    }
+  }
+  if (payload.length > 1024 && /\bgzip\b/.test(String(req?.headers?.["accept-encoding"] || ""))) {
+    const zipado = zlib.gzipSync(payload, { level: 6 });
+    res.writeHead(status, { "Content-Type": "application/json", ...headers, ...extra, "Content-Encoding": "gzip", Vary: "Accept-Encoding" });
+    return res.end(zipado);
+  }
+  res.writeHead(status, { "Content-Type": "application/json", ...headers, ...extra });
   res.end(payload);
 }
 
@@ -8011,7 +8032,9 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && path_ === "/painel/api/site-chat/conversations") {
       if (!requireAuth(req, res)) return;
-      return send(res, 200, (await db.siteChatListar()).map((c) => ({ ...c, presenca: presencaSitePublica(c.id) })));
+      // Sem os campos pesados que a lista não usa (texto do opt-in, hash do token, dados_json): o painel puxa esta
+      // lista a cada 5 s e ela cresce com cada visitante do site. O detalhe da conversa continua trazendo tudo.
+      return send(res, 200, (await db.siteChatListar()).map(({ whatsapp_opt_in_text, visitor_token_hash, dados_json, ...c }) => ({ ...c, presenca: presencaSitePublica(c.id) })));
     }
 
     const painelSiteChatMatch = path_.match(/^\/painel\/api\/site-chat\/conversations\/([a-f0-9-]+)$/i);
