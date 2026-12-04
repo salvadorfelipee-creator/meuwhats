@@ -7162,8 +7162,43 @@ async function processarUpdateTelegram(update) {
   }
 }
 
+// Quem baixa mais dados (dez/2026): o Render Hobby não guarda log de requisições, e em 01/12 houve 4 h seguidas a
+// 116 MB/h sem saber de qual aparelho. Soma os bytes de resposta por IP + aparelho + rota e, a cada hora com mais
+// de 3 MB, escreve no log as 6 maiores fontes (Render > Logs, procurar "Banda/hora").
+let bandaClientes = new Map();
+function rotuloAparelho(ua) {
+  ua = String(ua || "");
+  const so = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  const nav = /HeadlessChrome|Playwright|puppeteer/i.test(ua) ? "robo-navegador" : /bot|crawl|spider|facebookexternalhit|meta-externalagent/i.test(ua) ? ua.match(/[\w-]*(bot|crawl|spider|externalhit|externalagent)[\w-]*/i)?.[0] || "bot" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : ua.slice(0, 30) || "sem-UA";
+  return `${nav}${so ? "/" + so : ""}`;
+}
+function contarBandaCliente(req, res) {
+  let bytes = 0;
+  const w = res.write, e = res.end;
+  res.write = function (chunk, ...a) { if (chunk && typeof chunk !== "function") bytes += Buffer.byteLength(chunk); return w.call(this, chunk, ...a); };
+  res.end = function (chunk, ...a) { if (chunk && typeof chunk !== "function") bytes += Buffer.byteLength(chunk); return e.call(this, chunk, ...a); };
+  res.on("finish", () => {
+    if (!bytes) return;
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const rota = String(req.url || "").split("?")[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, ":id").replace(/\/\d{5,}/g, "/:n").split("/").slice(0, 4).join("/");
+    const chave = `${ip} ${rotuloAparelho(req.headers["user-agent"])} ${rota}`;
+    const atual = bandaClientes.get(chave) || [0, 0];
+    atual[0] += bytes; atual[1] += 1;
+    if (bandaClientes.size < 2000 || bandaClientes.has(chave)) bandaClientes.set(chave, atual);
+  });
+}
+setInterval(() => {
+  const lista = [...bandaClientes.entries()];
+  bandaClientes = new Map();
+  const total = lista.reduce((s, [, v]) => s + v[0], 0);
+  if (total < 3 * 1024 ** 2) return;
+  const top = lista.sort((a, b) => b[1][0] - a[1][0]).slice(0, 6).map(([k, v]) => `${(v[0] / 1024 ** 2).toFixed(1)} MB em ${v[1]} req: ${k}`);
+  console.log(`📶 Banda/hora: ${(total / 1024 ** 2).toFixed(1)} MB de respostas (sem compressão). Maiores: ${top.join(" | ")}`);
+}, 60 * 60_000).unref();
+
 // ─── SERVIDOR ─────────────────────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
+  contarBandaCliente(req, res);
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path_ = url.pathname;
 
