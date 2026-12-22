@@ -5537,13 +5537,6 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     // 'aviso_lead': monta o resumo "NOVO LEAD QUALIFICADO" com os campos já coletados, grava como nota e
     // leva a conversa pra atendimento (o envio a outro número/grupo depende de destino definido — ver README).
     else if (no.acao_tipo === "aviso_lead") await registrarAvisoLeadQualificado(de, businessNumberId);
-    // 'pausar_humano': atendimento pessoal, sem mensagem automática. Pausa o robô 24 h, leva pra "em atendimento"
-    // e grava a nota (acao_valor) para a equipe responder primeiro.
-    else if (no.acao_tipo === "pausar_humano") {
-      await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
-      await db.atualizarPipelineConversa(de, businessNumberId, "em_atendimento");
-      await db.notaAdicionar(businessNumberId, de, no.acao_valor || "🔔 Novo contato: responder pessoalmente.");
-    }
     if (no.proximo_no_id) return avancarNoFluxoDinamico(no.proximo_no_id, de, businessNumberId, fluxoId);
     await db.setFluxoPasso(de, businessNumberId, null);
     return;
@@ -5714,6 +5707,15 @@ async function emProspeccaoNexus(passo) {
   }
 }
 
+// Horário comercial da Nexus: segunda a sexta, 9h às 18h (Brasília). Assumido; ajustar aqui se o real for outro.
+const SEP_FORA_HORARIO = "\n---FORA-DO-HORARIO---\n";
+function horarioComercialNexus(data = new Date()) {
+  const tz = "America/Sao_Paulo";
+  const dia = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(data);
+  const hora = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: tz, hour: "numeric", hour12: false }).format(data));
+  return dia !== "Sat" && dia !== "Sun" && hora >= 9 && hora < 18;
+}
+
 // Texto livre num nó marcado com acao_tipo 'chamar_humano' (dúvida, preço etc.): avisa a pessoa, pausa o robô nessa
 // conversa por 24h, grava nota e leva pra atendimento. Devolve true se tratou.
 async function chamarHumanoPorTextoLivre(de, businessNumberId, passoAtual, corpo) {
@@ -5721,10 +5723,20 @@ async function chamarHumanoPorTextoLivre(de, businessNumberId, passoAtual, corpo
   const no = await db.fluxoNoObter(Number(passoAtual.slice("fluxo_dinamico_".length)));
   if (!no || no.acao_tipo !== "chamar_humano") return false;
   // O texto da resposta pode ser definido por nó (acao_valor); sem ele, usa o padrão.
-  await enviarRespostaAutomatica(businessNumberId, de, no.acao_valor || "Obrigado! Já te respondo por aqui. 🙏");
+  // Com o separador SEP_FORA_HORARIO, a 1ª parte vale no horário comercial da Nexus e a 2ª fora dele; nesse caso a
+  // nota para a equipe também traz as respostas já coletadas (área, anúncios, quem faz).
+  const partes = String(no.acao_valor || "").split(SEP_FORA_HORARIO);
+  const resposta = partes.length > 1 && !horarioComercialNexus() ? partes[1] : partes[0];
+  await enviarRespostaAutomatica(businessNumberId, de, resposta.trim() || "Obrigado! Já te respondo por aqui. 🙏");
   await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
   await db.atualizarPipelineConversa(de, businessNumberId, "em_atendimento");
-  await db.notaAdicionar(businessNumberId, de, `🔔 Escreveu em texto livre e aguarda o Felipe: "${String(corpo).slice(0, 300)}"`);
+  let nota = `🔔 Escreveu em texto livre e aguarda o Felipe: "${String(corpo).slice(0, 300)}"`;
+  if (partes.length > 1) {
+    const campos = await db.conversationCamposObter(businessNumberId, de);
+    const v = (nome) => campos.find((c) => c.nome === nome)?.valor || "-";
+    nota = ["🔔 LEAD DO ANÚNCIO — responder pessoalmente", `Área: ${v("Área")}`, `Anúncios: ${v("Anúncios")}`, `Quem faz: ${v("Quem faz")}`, `O que mudaria: "${String(corpo).slice(0, 400)}"`, horarioComercialNexus() ? "" : "(chegou fora do horário comercial)"].filter(Boolean).join("\n");
+  }
+  await db.notaAdicionar(businessNumberId, de, nota);
   return true;
 }
 
