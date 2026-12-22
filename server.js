@@ -5537,6 +5537,13 @@ async function avancarNoFluxoDinamico(noId, de, businessNumberId, fluxoId) {
     // 'aviso_lead': monta o resumo "NOVO LEAD QUALIFICADO" com os campos já coletados, grava como nota e
     // leva a conversa pra atendimento (o envio a outro número/grupo depende de destino definido — ver README).
     else if (no.acao_tipo === "aviso_lead") await registrarAvisoLeadQualificado(de, businessNumberId);
+    // 'pausar_humano': atendimento pessoal, sem mensagem automática. Pausa o robô 24 h, leva pra "em atendimento"
+    // e grava a nota (acao_valor) para a equipe responder primeiro.
+    else if (no.acao_tipo === "pausar_humano") {
+      await db.pausarBot(de, businessNumberId, Date.now() + 24 * 3600 * 1000);
+      await db.atualizarPipelineConversa(de, businessNumberId, "em_atendimento");
+      await db.notaAdicionar(businessNumberId, de, no.acao_valor || "🔔 Novo contato: responder pessoalmente.");
+    }
     if (no.proximo_no_id) return avancarNoFluxoDinamico(no.proximo_no_id, de, businessNumberId, fluxoId);
     await db.setFluxoPasso(de, businessNumberId, null);
     return;
