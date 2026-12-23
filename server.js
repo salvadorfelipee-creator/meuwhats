@@ -5864,6 +5864,7 @@ async function montarFluxoDinamico(fluxoRow) {
 // O texto gravado do envio é o preview do template ("Olá bom dia!", "Olá, boa tarde!"), não o nome técnico —
 // por isso se confere também o texto com espaço.
 const TEMPLATES_CONSIGNADO = ["bomdia", "bom dia", "boatarde", "boa tarde"];
+const TEMPLATE_VALOR_LIBERADO = "felizcred_clt_valor_liberado_fev27";
 const NUMEROS_CONSIGNADO = [CAMPANHA_CLT_NUMBER_ID, FELIZCRED_PRINCIPAL_NUMBER_ID];
 const TEXTO_APRESENTACAO_CONSIGNADO =
   "Oi, tudo bem? Quem fala é o Felipe, consultor da FelizCred, parceira de bancos como Pan, C6, BMG e Facta.";
@@ -6187,6 +6188,23 @@ async function tratarRespostaConsignado({ de, businessNumberId, tipo, msg, conve
       } catch (err) {
         console.error("Erro ao adicionar tag na retomada do site:", err.message);
       }
+    }
+    return true;
+  }
+  // Template "valor liberado" (23/12/2026) para quem simulou no site e tinha oferta: botões "Quero fazer" / "No momento não".
+  // "Quero fazer" manda direto para o painel do site (celular já preenchido); "No momento não" encerra sem insistir.
+  const botaoValorLiberado = tipo !== "text" && /^(quero fazer|no momento n.o)$/.test(normalizar(texto));
+  if (["", "menu_inicial"].includes(estadoAtual) && botaoValorLiberado && (await db.recebeuTemplate(de, businessNumberId, TEMPLATE_VALOR_LIBERADO))) {
+    await db.insertMessage({ ...base, type: "button", body: texto });
+    if (normalizar(texto).startsWith("quero")) {
+      await marcarInteressadoConsignado(de, businessNumberId);
+      await enviarRespostaAutomatica(businessNumberId, de, "Show! 😊 Toque no botão abaixo para continuar pelo seu painel e liberar o valor.", null, null, { ...CTA_CHAT_CONSIGNADO, url: linkChatConsignado(de) });
+      await db.setFluxoPasso(de, businessNumberId, "consignado_chat");
+    } else {
+      await enviarRespostaAutomatica(businessNumberId, de, "Sem problemas! Fique à vontade para nos chamar quando precisar 😊");
+      await db.setFluxoPasso(de, businessNumberId, "consignado_encerrado");
+      await db.atualizarNotaConversa(de, businessNumberId, [conversaAnterior?.nota, "Consignado CLT: disse 'no momento não' ao valor liberado"].filter(Boolean).join("\n"));
+      await db.atualizarStatusConversa(de, businessNumberId, "resolvido");
     }
     return true;
   }
