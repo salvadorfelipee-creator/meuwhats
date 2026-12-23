@@ -7,7 +7,8 @@
 // Desfazer: UPDATE fluxos_dinamicos SET ativo = 1 WHERE id = 16; e ativo = 0 no novo.
 const { createClient } = require("@libsql/client");
 const db = require("../db");
-const N = "1519956041191918", NOME = "Nexus - atendimento pessoal";
+// Padrão: 3150-0090. Com --3180 cria o mesmo fluxo no 3180-4984 (23/12/2026: lead do anúncio caiu lá).
+const N = process.argv.includes("--3180") ? "1512976205221650" : "1519956041191918", NOME = "Nexus - atendimento pessoal";
 const SEP = "\n---FORA-DO-HORARIO---\n"; // igual a SEP_FORA_HORARIO do server.js
 const sql = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
 
@@ -56,6 +57,6 @@ const FECHA = "Anotado! 🙏 Agora é só aguardar: já vou te direcionar para o
   const inicio = await no("acao", null, "tag", tag, pipeline);
   await db.fluxoDinamicoDefinirNoInicial(fluxo, inicio);
   console.log("fluxo", fluxo, "pronto (inativo)");
-  if (process.argv.includes("--ativar")) { await db.fluxoDinamicoAtivar(fluxo, N); console.log("ATIVADO como padrão do 3150"); }
+  if (process.argv.includes("--ativar")) { await db.fluxoDinamicoAtivar(fluxo, N); console.log("ATIVADO como padrão de", N); }
   process.exit(0);
 })().catch((e) => { console.error("ERRO:", e.message); process.exit(1); });
