@@ -6233,7 +6233,7 @@ async function tratarRespostaConsignado({ de, businessNumberId, tipo, msg, conve
       case "consignado_valor_liberado": {
         // Quem simulou no site e tinha oferta recebeu o "bomdia" (campanha de 23/12/2026). Ao responder, recebe esta mensagem
         // personalizada com os botões; "Quero fazer" segue como "Desejo simular" (painel do site), "No momento não" encerra.
-        const primeiroNome = String((await db.getConversation(de, businessNumberId))?.name || "").trim().split(/\s+/)[0];
+        const primeiroNome = String((await db.getConversation(de, businessNumberId))?.name || "").replace(/^\s*(fgts|clt)\b[\s:-]*/i, "").trim().split(/\s+/)[0];
         const nomeOk = primeiroNome && !/^\d+$/.test(primeiroNome) ? primeiroNome[0].toUpperCase() + primeiroNome.slice(1).toLowerCase() : "";
         await responder(
           `Oi${nomeOk ? " " + nomeOk : ""}, espero que esteja bem! Você simulou conosco seu consignado CLT.\n\nVamos aproveitar que o primeiro desconto está apenas para o mês de *FEVEREIRO/2027* e liberar o valor? Cai hoje ainda na sua conta via PIX.`,
