@@ -5864,7 +5864,6 @@ async function montarFluxoDinamico(fluxoRow) {
 // O texto gravado do envio é o preview do template ("Olá bom dia!", "Olá, boa tarde!"), não o nome técnico —
 // por isso se confere também o texto com espaço.
 const TEMPLATES_CONSIGNADO = ["bomdia", "bom dia", "boatarde", "boa tarde"];
-const TEMPLATE_VALOR_LIBERADO = "felizcred_clt_valor_liberado_fev27";
 const NUMEROS_CONSIGNADO = [CAMPANHA_CLT_NUMBER_ID, FELIZCRED_PRINCIPAL_NUMBER_ID];
 const TEXTO_APRESENTACAO_CONSIGNADO =
   "Oi, tudo bem? Quem fala é o Felipe, consultor da FelizCred, parceira de bancos como Pan, C6, BMG e Facta.";
@@ -6191,23 +6190,6 @@ async function tratarRespostaConsignado({ de, businessNumberId, tipo, msg, conve
     }
     return true;
   }
-  // Template "valor liberado" (23/12/2026) para quem simulou no site e tinha oferta: botões "Quero fazer" / "No momento não".
-  // "Quero fazer" manda direto para o painel do site (celular já preenchido); "No momento não" encerra sem insistir.
-  const botaoValorLiberado = tipo !== "text" && /^(quero fazer|no momento n.o)$/.test(normalizar(texto));
-  if (["", "menu_inicial"].includes(estadoAtual) && botaoValorLiberado && (await db.recebeuTemplate(de, businessNumberId, TEMPLATE_VALOR_LIBERADO))) {
-    await db.insertMessage({ ...base, type: "button", body: texto });
-    if (normalizar(texto).startsWith("quero")) {
-      await marcarInteressadoConsignado(de, businessNumberId);
-      await enviarRespostaAutomatica(businessNumberId, de, "Show! 😊 Toque no botão abaixo para continuar pelo seu painel e liberar o valor.", null, null, { ...CTA_CHAT_CONSIGNADO, url: linkChatConsignado(de) });
-      await db.setFluxoPasso(de, businessNumberId, "consignado_chat");
-    } else {
-      await enviarRespostaAutomatica(businessNumberId, de, "Sem problemas! Fique à vontade para nos chamar quando precisar 😊");
-      await db.setFluxoPasso(de, businessNumberId, "consignado_encerrado");
-      await db.atualizarNotaConversa(de, businessNumberId, [conversaAnterior?.nota, "Consignado CLT: disse 'no momento não' ao valor liberado"].filter(Boolean).join("\n"));
-      await db.atualizarStatusConversa(de, businessNumberId, "resolvido");
-    }
-    return true;
-  }
   if (!ehConsignado) {
     // Os dois números usam a mesma oferta: quem recebeu o template (ou escreve texto livre, sem
     // anúncio/palavra-chave de outro fluxo) entra nela. Histórico de template pode ter sido limpo.
@@ -6248,6 +6230,18 @@ async function tratarRespostaConsignado({ de, businessNumberId, tipo, msg, conve
       return true;
     }
     switch (estado) {
+      case "consignado_valor_liberado": {
+        // Quem simulou no site e tinha oferta recebeu o "bomdia" (campanha de 23/12/2026). Ao responder, recebe esta mensagem
+        // personalizada com os botões; "Quero fazer" segue como "Desejo simular" (painel do site), "No momento não" encerra.
+        const primeiroNome = String((await db.getConversation(de, businessNumberId))?.name || "").trim().split(/\s+/)[0];
+        const nomeOk = primeiroNome && !/^\d+$/.test(primeiroNome) ? primeiroNome[0].toUpperCase() + primeiroNome.slice(1).toLowerCase() : "";
+        await responder(
+          `Oi${nomeOk ? " " + nomeOk : ""}, espero que esteja bem! Você simulou conosco seu consignado CLT.\n\nVamos aproveitar que o primeiro desconto está apenas para o mês de *FEVEREIRO/2027* e liberar o valor? Cai hoje ainda na sua conta via PIX.`,
+          [{ id: "consig_simular", title: "Quero fazer" }, { id: "consig_nao", title: "No momento não" }]
+        );
+        await irPara("consignado_oferta");
+        break;
+      }
       case "fgts_sacou": {
         // Resposta à pergunta "já sacou este ano?" (botões ou texto livre).
         if (t.includes("lembro")) {
@@ -6273,7 +6267,7 @@ async function tratarRespostaConsignado({ de, businessNumberId, tipo, msg, conve
         break;
       }
       case "consignado_oferta":
-        if (t.includes("desejo") || t.includes("simular")) {
+        if (t.includes("desejo") || t.includes("simular") || t.includes("quero fazer")) {
           await marcarInteressadoConsignado(de, businessNumberId);
           if (CONSIGNADO_MODO_SITE) {
             await responder(TEXTO_IR_PARA_CHAT_CONSIGNADO, null, { ...CTA_CHAT_CONSIGNADO, url: linkChatConsignado(de) });
